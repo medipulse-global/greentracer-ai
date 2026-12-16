@@ -388,7 +388,7 @@ export default function App() {
         {tab === "api" && <ApiTab pid={pid} company={company} totalCo2={totalCo2} />}
         {tab === "gov" && <GovTab list={list} onRefresh={loadList} />}
         {tab === "verify" && <VerifyTab initialId={initVerifyId} />}
-      </main>
+      </div>
 
       <footer className="border-t border-slate-800 mt-10 py-4 px-4 text-xs text-slate-400">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
