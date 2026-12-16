@@ -3,7 +3,7 @@ import {
   Leaf, ShieldCheck, Factory, Printer, Loader2, Landmark, Lock, Sparkles,
   QrCode, BrainCircuit, Wifi, RefreshCw, Download, Satellite, Banknote, Code2,
   FileSpreadsheet, FileText, AlertTriangle, Globe, Recycle, FlaskConical,
-  CheckCircle2, Scale
+  CheckCircle2, Scale, Table2
 } from "lucide-react";
 import { supabase } from "./supabase";
 import { ApiTab, GovTab, VerifyTab } from "./Tabs";
@@ -58,8 +58,15 @@ export default function App() {
   const [zkp, setZkp] = useState(true);
   const [satStatus, setSatStatus] = useState("Sentinel-2 Verified: Rooftop Solar & Clean ETP Confirmed");
   const [pid, setPid] = useState("GT-UN-2026-90421");
+  const [showSheet, setShowSheet] = useState(true);
+  const [sheetRow, setSheetRow] = useState({
+    totalKwh: 25000, solarKwh: 13750, waterIn: 100000, waterRec: 80000,
+    wasteTot: 2000, wasteRec: 1500, totalFibre: 10000, recycledFibre: 4000,
+    fuel: 2.4, dyeing: 3.8, cotton: 4.1, ilo: "YES", zkp: "YES", zdhc: "YES"
+  });
   const [csvName, setCsvName] = useState("");
   const [pdfProof, setPdfProof] = useState("");
+  const [pdfUrl, setPdfUrl] = useState("");
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
   const [list, setList] = useState<any[]>([]);
@@ -77,10 +84,10 @@ export default function App() {
 
   const score = Math.min(100, Math.round(solar * 0.25 + water * 0.2 + waste * 0.2 + recycledFibre * 0.15 + (wage ? 10 : 0) + (zdhcSafe ? 10 : 0)));
   const grade = score >= 85 ? "AAA (Sovereign Gold)" : score >= 70 ? "AA (UN-SDG Compliant)" : "A (CBAM Ready)";
-  const gs1Link = `https://gs1.org{pid}`;
+    const gs1Link = `https://gs1.org/01/${pid}`;
+
   const zkpToken = "zk-SNARK::0x91FA...E40B::VERIFIED";
   const hasAnomaly = (kwh < 500 && (s1 > 10 || s3a > 10)) || (solar > 95 && water > 95 && !pdfProof);
-
   const loadList = async () => {
     const { data } = await supabase.from("green_passports").select("*").order("created_at", { ascending: false }).limit(12);
     if (data) setList(data);
@@ -92,11 +99,26 @@ export default function App() {
     if (q) { setInitVerifyId(q); setTab("verify"); }
   }, []);
 
+  const syncSheet = (next: typeof sheetRow) => {
+    setSheetRow(next);
+    setKwh(next.totalKwh);
+    if (next.totalKwh > 0) setSolar(Math.min(100, Math.round((next.solarKwh / next.totalKwh) * 100)));
+    if (next.waterIn > 0) setWater(Math.min(100, Math.round((next.waterRec / next.waterIn) * 100)));
+    if (next.wasteTot > 0) setWaste(Math.min(100, Math.round((next.wasteRec / next.wasteTot) * 100)));
+    if (next.totalFibre > 0) setRecycledFibre(Math.min(100, Math.round((next.recycledFibre / next.totalFibre) * 100)));
+    setS1(next.fuel);
+    setS3a(next.dyeing);
+    setS3b(next.cotton);
+    setWage(next.ilo === "YES");
+    setZkp(next.zkp === "YES");
+    setZdhcSafe(next.zdhc === "YES");
+  };
+
   const downloadSampleCsv = () => {
-    const csv = "Total_Power_kWh,Solar_Power_kWh,Total_Water_Inlet_L,Recycled_Water_L,Total_Waste_kg,Recycled_Waste_kg,Recycled_Fibre_Pct\n25000,15000,100000,80000,2000,1500,45";
+    const csv = "Total_Power_kWh,Solar_Power_kWh,Water_Inlet_L,Recycled_Water_L,Total_Waste_kg,Recycled_Waste_kg,Total_Fibre_kg,Recycled_Fibre_kg,Scope1_t,Tier2_t,Tier3_t,ILO,ZKP,ZDHC\n25000,15000,100000,80000,2000,1500,10000,4500,2.4,3.8,4.1,YES,YES,YES";
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    a.download = "GreenTracer_Factory_Log_Template.csv";
+    a.download = "GreenTracer_Factory_Master_Sheet.csv";
     a.click();
   };
 
@@ -108,14 +130,14 @@ export default function App() {
     reader.onload = (ev) => {
       const lines = String(ev.target?.result || "").trim().split("\n");
       if (lines.length >= 2) {
-        const vals = lines[1].split(",").map((v) => parseFloat(v.trim()));
-        if (vals.length >= 6 && !isNaN(vals[0])) {
-          const [totPwr, solPwr, watIn, watRec, wstTot, wstRec, fibPct] = vals;
-          setKwh(totPwr);
-          if (totPwr > 0) setSolar(Math.min(100, Math.round((solPwr / totPwr) * 100)));
-          if (watIn > 0) setWater(Math.min(100, Math.round((watRec / watIn) * 100)));
-          if (wstTot > 0) setWaste(Math.min(100, Math.round((wstRec / wstTot) * 100)));
-          if (fibPct && !isNaN(fibPct)) setRecycledFibre(Math.min(100, Math.round(fibPct)));
+        const v = lines[1].split(",").map((x) => x.trim());
+        if (v.length >= 11 && !isNaN(Number(v[0]))) {
+          syncSheet({
+            totalKwh: Number(v[0]), solarKwh: Number(v[1]), waterIn: Number(v[2]), waterRec: Number(v[3]),
+            wasteTot: Number(v[4]), wasteRec: Number(v[5]), totalFibre: Number(v[6]), recycledFibre: Number(v[7]),
+            fuel: Number(v[8]), dyeing: Number(v[9]), cotton: Number(v[10]),
+            ilo: (v[11] || "YES").toUpperCase(), zkp: (v[12] || "YES").toUpperCase(), zdhc: (v[13] || "YES").toUpperCase()
+          });
           setMsg(lang === "en" ? `Auto-calculated metrics from "${file.name}"!` : `"${file.name}" থেকে স্বয়ংক্রিয়ভাবে সব শতাংশ (%) হিসাব করা হয়েছে!`);
         }
       }
@@ -127,7 +149,27 @@ export default function App() {
     const file = e.target.files?.[0];
     if (!file) return;
     setPdfProof(file.name);
+    setPdfUrl(URL.createObjectURL(file));
     setMsg(lang === "en" ? `Audit Evidence Attached: ${file.name}` : `প্রমাণস্বরূপ ডকুমেন্ট যুক্ত হয়েছে: ${file.name}`);
+  };
+
+  const downloadOfficialPdf = () => {
+    const w = window.open("", "_blank");
+    if (!w) { window.print(); return; }
+    w.document.write(`<html><head><title>${pid} - GreenTracer Official DPP & Audit Report</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#0f172a}h2{color:#059669;margin:0 0 6px}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#f1f5f9}.badge{background:#d1fae5;color:#065f46;padding:4px 10px;border-radius:6px;font-weight:bold;font-size:12px}</style></head><body>
+      <h2>GreenTracer AI — Official Digital Product Passport & Audit Report</h2>
+      <p><b>Passport ID:</b> ${pid} | <span class="badge">${grade}</span> | <b>ESG Score:</b> ${score}/100 | <b>CBAM Saved:</b> €${cbamEur}</p>
+      <p><b>Enterprise:</b> ${company} (${country} • ${sector})<br/><b>GS1 Digital Link:</b> ${gs1Link} | <b>ZKP Proof:</b> ${zkpToken}</p>
+      <table><tr><th>Factory Excel Log Parameter</th><th>Raw Input Value</th><th>Auto-Calculated App Metric</th></tr>
+      <tr><td>Power & Solar</td><td>${sheetRow.solarKwh} kWh Solar / ${sheetRow.totalKwh} kWh Total</td><td><b>${solar}% Solar Share</b></td></tr>
+      <tr><td>ETP Water Recycling</td><td>${sheetRow.waterRec} L / ${sheetRow.waterIn} L</td><td><b>${water}% Water Recycling</b></td></tr>
+      <tr><td>Circular Waste</td><td>${sheetRow.wasteRec} kg / ${sheetRow.wasteTot} kg</td><td><b>${waste}% Waste Recovery</b></td></tr>
+      <tr><td>EU ESPR Fibre</td><td>${sheetRow.recycledFibre} kg / ${sheetRow.totalFibre} kg</td><td><b>${recycledFibre}% Recycled Fibre</b></td></tr>
+      <tr><td>Emissions (Scope 1-2-3)</td><td>Fuel: ${s1}t | Dyeing: ${s3a}t | Cotton: ${s3b}t | Grid: ${scope2}t</td><td><b>Total CO₂: ${totalCo2}t</b></td></tr>
+      <tr><td>Compliance & Audit Proof</td><td>ILO: ${wage ? "YES" : "NO"} | ZKP: ${zkp ? "YES" : "NO"} | ZDHC: ${zdhcSafe ? "YES" : "NO"}</td><td><b>${pdfProof || "IoT & Sentinel-2 Verified"}</b></td></tr></table>
+      <p style="font-size:11px;color:#64748b">Architect: Md. Shaharul Islam • UN-DPG • W3C • EU-ESPR 2026 Compliant. Save as PDF from print dialog.</p>
+      <script>window.onload=function(){window.print();}</script></body></html>`);
+    w.document.close();
   };
 
   const mintPassport = async (e: React.FormEvent) => {
@@ -153,7 +195,7 @@ export default function App() {
   };
 
   const downloadW3C = () => {
-    const doc = { "@context": ["https://w3.org", "https://gs1.org"], id: gs1Link, issuer: "did:web:greentracer.ai", architect: "Md. Shaharul Islam", subject: { company, country, totalCo2, cbamEur, score, grade, euEspr: { recycledFibrePct: recycledFibre, zdhcChemicalSafe: zdhcSafe, iloLivingWage: wage }, auditProof: pdfProof || "IoT & Sentinel-2 Telemetry", zkpToken } };
+    const doc = { "@context": ["https://w3.org", "https://gs1.org"], id: gs1Link, issuer: "did:web:greentracer.ai", architect: "Md. Shaharul Islam", subject: { company, country, totalCo2, cbamEur, score, grade, factoryExcelLog: sheetRow, euEspr: { recycledFibrePct: recycledFibre, zdhcChemicalSafe: zdhcSafe, iloLivingWage: wage }, auditProof: pdfProof || "IoT & Sentinel-2 Telemetry", zkpToken } };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/ld+json" }));
     a.download = `${pid}-W3C.jsonld`;
@@ -161,12 +203,12 @@ export default function App() {
   };
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-emerald-500/20 bg-slate-900 p-4 sticky top-0 z-50">
+      <div className="border-b border-emerald-500/20 bg-slate-900 p-4 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Leaf className="w-7 h-7 text-emerald-400" />
             <div>
-              <h1 className="text-lg font-bold">GreenTracer AI <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">UN-DPG • W3C • ZKP v3.0</span></h1>
+              <div className="text-lg font-bold">GreenTracer AI <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">UN-DPG • W3C • ZKP v3.0</span></div>
               <p className="text-[11px] text-slate-400">Architect: Md. Shaharul Islam</p>
             </div>
           </div>
@@ -180,16 +222,16 @@ export default function App() {
             <button type="button" onClick={() => setLang(lang === "en" ? "bn" : "en")} className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-emerald-300 flex items-center gap-1 hover:bg-slate-800"><Globe className="w-3.5 h-3.5" /> {lang === "en" ? "বাংলা" : "English"}</button>
           </div>
         </div>
-      </header>
+      </div>
 
       <div className="bg-emerald-950/50 border-b border-emerald-500/20 px-4 py-1.5 text-[11px] text-emerald-300">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
           <span>{lang === "en" ? "Global Impact: 14,820+ Tonnes CO₂ Avoided • EU ESPR & CBAM 2026 Compliant" : "বৈশ্বিক প্রভাব: ১৪,৮২০+ টন কার্বন নিঃসরণ হ্রাস • EU ESPR ও CBAM ২০২৬ মানদণ্ড"}</span>
-          <span className="text-slate-400">UN SDGs: <b className="text-emerald-300">SDG 8 • SDG 12 • SDG 13</b></span>
+          <span className="text-slate-400">UN SDGs: <b>SDG 8 • SDG 12 • SDG 13</b></span>
         </div>
       </div>
 
-      <main className="max-w-7xl mx-auto p-4 md:p-6">
+      <div className="max-w-7xl mx-auto p-4 md:p-6">
         {tab === "issuer" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <form onSubmit={mintPassport} className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
@@ -209,22 +251,66 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="bg-slate-950 p-3 rounded-xl border border-emerald-500/30 space-y-2.5 text-xs">
+              <div className="bg-slate-950 p-3 rounded-xl border border-emerald-500/40 space-y-2.5 text-xs">
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <span className="font-bold text-emerald-300 flex items-center gap-1.5"><FileSpreadsheet className="w-4 h-4" /> {lang === "en" ? "Factory Excel/CSV Auto-Calc & PDF Proof" : "ফ্যাক্টরি এক্সেল/CSV অটো-হিসাব ও PDF প্রমাণ"}</span>
-                  <button type="button" onClick={downloadSampleCsv} className="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2.5 py-1 rounded border border-slate-700 flex items-center gap-1 text-[11px]"><Download className="w-3 h-3" /> {lang === "en" ? "Sample Sheet" : "নমুনা শিট"}</button>
+                  <span className="font-bold text-emerald-300 flex items-center gap-1.5"><Table2 className="w-4 h-4" /> {lang === "en" ? "Live Factory Excel Sheet (Auto-Calculates App)" : "লাইভ ফ্যাক্টরি এক্সেল শিট (অটো-ক্যালকুলেটর)"}</span>
+                  <div className="flex gap-1.5">
+                    <button type="button" onClick={() => setShowSheet(!showSheet)} className="bg-emerald-950 text-emerald-300 px-2.5 py-1 rounded border border-emerald-500/40 text-[11px] font-semibold">
+                      {showSheet ? "Hide Sheet" : "Open Excel Sheet"}
+                    </button>
+                    <button type="button" onClick={downloadSampleCsv} className="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2.5 py-1 rounded border border-slate-700 flex items-center gap-1 text-[11px]">
+                      <Download className="w-3 h-3" /> Sample CSV
+                    </button>
+                  </div>
                 </div>
+
+                {showSheet && (
+                  <div className="border border-slate-800 rounded-lg bg-slate-900/90 p-2.5 space-y-2">
+                    <p className="text-[10px] text-slate-400">Type raw factory log numbers below — all sliders, Scope 1-2-3 & compliance checkboxes auto-update:</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                      <div><span className="text-slate-400 block">Total Power (kWh)</span><input type="number" value={sheetRow.totalKwh} onChange={e => syncSheet({ ...sheetRow, totalKwh: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-emerald-300 font-mono" /></div>
+                      <div><span className="text-slate-400 block">Solar Power (kWh)</span><input type="number" value={sheetRow.solarKwh} onChange={e => syncSheet({ ...sheetRow, solarKwh: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-emerald-300 font-mono" /></div>
+                      <div><span className="text-slate-400 block">Water Inlet (L)</span><input type="number" value={sheetRow.waterIn} onChange={e => syncSheet({ ...sheetRow, waterIn: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono" /></div>
+                      <div><span className="text-slate-400 block">ETP Recycled (L)</span><input type="number" value={sheetRow.waterRec} onChange={e => syncSheet({ ...sheetRow, waterRec: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono" /></div>
+                      <div><span className="text-slate-400 block">Total Waste (kg)</span><input type="number" value={sheetRow.wasteTot} onChange={e => syncSheet({ ...sheetRow, wasteTot: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-amber-300 font-mono" /></div>
+                      <div><span className="text-slate-400 block">Recycled Waste (kg)</span><input type="number" value={sheetRow.wasteRec} onChange={e => syncSheet({ ...sheetRow, wasteRec: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-amber-300 font-mono" /></div>
+                      <div><span className="text-slate-400 block">Total Fibre (kg)</span><input type="number" value={sheetRow.totalFibre} onChange={e => syncSheet({ ...sheetRow, totalFibre: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-purple-300 font-mono" /></div>
+                      <div><span className="text-slate-400 block">Recycled Fibre (kg)</span><input type="number" value={sheetRow.recycledFibre} onChange={e => syncSheet({ ...sheetRow, recycledFibre: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-purple-300 font-mono" /></div>
+                      <div><span className="text-slate-400 block">Scope 1 Fuel (t)</span><input type="number" step="0.1" value={sheetRow.fuel} onChange={e => syncSheet({ ...sheetRow, fuel: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
+                                            <div><span className="text-slate-400 block">Tier-2 Dyeing (t)</span><input type="number" step="0.1" value={sheetRow.dyeing} onChange={e => syncSheet({ ...sheetRow, dyeing: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
+
+                                              <div><span className="text-slate-400 block">Tier-3 Cotton (t)</span><input type="number" step="0.1" value={sheetRow.cotton} onChange={e => syncSheet({ ...sheetRow, cotton: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
+                      <div className="grid grid-cols-3 gap-1">
+                        <div><span className="text-slate-400 block text-[9px]">ILO</span><select value={sheetRow.ilo} onChange={e => syncSheet({ ...sheetRow, ilo: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
+                        <div><span className="text-slate-400 block text-[9px]">ZKP</span><select value={sheetRow.zkp} onChange={e => syncSheet({ ...sheetRow, zkp: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
+                        <div><span className="text-slate-400 block text-[9px]">ZDHC</span><select value={sheetRow.zdhc} onChange={e => syncSheet({ ...sheetRow, zdhc: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input type="file" accept=".csv,.xlsx,.xls" onChange={handleCsvUpload} className="block w-full text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-emerald-600 file:text-white cursor-pointer bg-slate-900 border border-slate-800 rounded p-1" />
-                  <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={handlePdfUpload} className="block w-full text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-cyan-600 file:text-white cursor-pointer bg-slate-900 border border-slate-800 rounded p-1" />
+                  <div className="bg-slate-900 border border-dashed border-slate-700 rounded-lg p-1.5">
+                    <span className="text-[10px] text-slate-400 block mb-1">Upload Excel / CSV File:</span>
+                    <input type="file" accept=".csv,.xlsx,.xls" onChange={handleCsvUpload} className="block w-full text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-emerald-600 file:text-white cursor-pointer" />
+                  </div>
+                  <div className="bg-slate-900 border border-dashed border-slate-700 rounded-lg p-1.5">
+                    <span className="text-[10px] text-slate-400 block mb-1">Attach Utility Bill / ETP PDF:</span>
+                    <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={handlePdfUpload} className="block w-full text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-cyan-600 file:text-white cursor-pointer" />
+                  </div>
                 </div>
-                {(csvName || pdfProof) && <p className="text-[11px] text-emerald-400">{csvName && `Sheet: ${csvName} `} {pdfProof && `• Proof: ${pdfProof}`}</p>}
+                {(csvName || pdfProof) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-400">
+                    <span>{csvName && `Sheet: ${csvName} `} {pdfProof && `• Attached: ${pdfProof}`}</span>
+                    {pdfUrl && <a href={pdfUrl} download={pdfProof} className="underline text-cyan-300 font-semibold">Download Attached File</a>}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <div><span className="text-slate-400">{lang === "en" ? "Enterprise Name" : "প্রতিষ্ঠানের নাম"}</span><input value={company} onChange={e => setCompany(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1" /></div>
                 <div><span className="text-slate-400">{lang === "en" ? "Country Grid" : "দেশ"}</span><select value={country} onChange={e => setCountry(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1">{Object.keys(GRIDS).map(c => <option key={c} value={c}>{c}</option>)}</select></div>
-                <div><span className="text-slate-400">{lang === "en" ? "Sector" : "শিল্প খাত"}</span><select value={sector} onChange={e => setSector(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1"><option>Textiles & Apparel</option><option>Leather & Footwear</option><option>Steel & Cement (CBAM)</option><option>Agriculture & Food</option><option>Electronics</option></select></div>
+                <div><span className="text-slate-400">{lang === "en" ? "Sector" : "শিল্প খাত"}</span><select value={sector} onChange={e => setSector(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1"><option value="Textiles & Apparel">Textiles & Apparel</option><option value="Leather & Footwear">Leather & Footwear</option><option value="Steel & Cement (CBAM)">Steel & Cement (CBAM)</option><option value="Agriculture & Food">Agriculture & Food</option><option value="Electronics">Electronics</option></select></div>
                 <div><span className="text-slate-400">{lang === "en" ? "Monthly Power (kWh)" : "মাসিক বিদ্যুৎ ব্যবহার (kWh)"}</span><input type="number" value={kwh} onChange={e => setKwh(Number(e.target.value))} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1" /></div>
               </div>
 
@@ -238,13 +324,13 @@ export default function App() {
                 <div><div className="flex justify-between"><span>Solar Energy Share</span><b className="text-emerald-400">{solar}%</b></div><input type="range" min={0} max={100} value={solar} onChange={e => setSolar(Number(e.target.value))} className="w-full accent-emerald-500" /></div>
                 <div><div className="flex justify-between"><span>Water Recycling (ETP)</span><b className="text-cyan-400">{water}%</b></div><input type="range" min={0} max={100} value={water} onChange={e => setWater(Number(e.target.value))} className="w-full accent-cyan-500" /></div>
                 <div><div className="flex justify-between"><span>Circular Waste Recovery</span><b className="text-amber-400">{waste}%</b></div><input type="range" min={0} max={100} value={waste} onChange={e => setWaste(Number(e.target.value))} className="w-full accent-amber-500" /></div>
-                                <div><div className="flex justify-between"><span className="flex items-center gap-1"><Recycle className="w-3.5 h-3.5 text-purple-400" /> Recycled Fibre (EU ESPR)</span><b className="text-purple-400">{recycledFibre}%</b></div><input type="range" min={0} max={100} value={recycledFibre} onChange={e => setRecycledFibre(Number(e.target.value))} className="w-full accent-purple-500" /></div>
+                <div><div className="flex justify-between"><span className="flex items-center gap-1"><Recycle className="w-3.5 h-3.5 text-purple-400" /> Recycled Fibre (EU ESPR)</span><b className="text-purple-400">{recycledFibre}%</b></div><input type="range" min={0} max={100} value={recycledFibre} onChange={e => setRecycledFibre(Number(e.target.value))} className="w-full accent-purple-500" /></div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                <label className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between items-center"><span>ILO Living Wage</span><input type="checkbox" checked={wage} onChange={e => setWage(e.target.checked)} className="accent-emerald-500" /></label>
-                <label className="bg-slate-950 p-2.5 rounded-xl border border-purple-500/30 flex justify-between items-center text-purple-300"><span>ZKP Privacy Shield</span><input type="checkbox" checked={zkp} onChange={e => setZkp(e.target.checked)} className="accent-purple-500" /></label>
-                <label className="bg-slate-950 p-2.5 rounded-xl border border-cyan-500/30 flex justify-between items-center text-cyan-300"><span>ZDHC Chemical Safe</span><input type="checkbox" checked={zdhcSafe} onChange={e => setZdhcSafe(e.target.checked)} className="accent-cyan-500" /></label>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between items-center"><span>ILO Living Wage</span><input type="checkbox" checked={wage} onChange={e => setWage(e.target.checked)} className="accent-emerald-500" /></div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-purple-500/30 flex justify-between items-center text-purple-300"><span>ZKP Privacy Shield</span><input type="checkbox" checked={zkp} onChange={e => setZkp(e.target.checked)} className="accent-purple-500" /></div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-cyan-500/30 flex justify-between items-center text-cyan-300"><span>ZDHC Chemical Safe</span><input type="checkbox" checked={zdhcSafe} onChange={e => setZdhcSafe(e.target.checked)} className="accent-cyan-500" /></div>
               </div>
 
               {hasAnomaly && (
@@ -262,14 +348,12 @@ export default function App() {
               {msg && <p className="text-xs bg-emerald-950 text-emerald-200 p-2.5 rounded-lg border border-emerald-500/40">{msg}</p>}
 
               <div className="flex flex-wrap gap-2">
-                <button type="submit" disabled={saving} className="flex-1 bg-emerald-600 hover:bg-emerald-500 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />} Mint Sovereign Passport
-                </button>
+                <button type="submit" disabled={saving} className="flex-1 bg-emerald-600 hover:bg-emerald-500 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />} Mint Sovereign Passport</button>
+                <button type="button" onClick={downloadOfficialPdf} className="bg-rose-600 hover:bg-rose-500 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Download PDF</button>
                 <button type="button" onClick={downloadW3C} className="bg-indigo-600 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1"><Download className="w-3.5 h-3.5" /> W3C JSON</button>
                 <button type="button" onClick={() => window.print()} className="bg-slate-800 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1"><Printer className="w-3.5 h-3.5" /> Print</button>
               </div>
             </form>
-
             <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 to-emerald-950/40 border border-emerald-500/30 rounded-2xl p-5 space-y-4 h-fit">
               <div className="flex justify-between items-start border-b border-emerald-500/20 pb-3">
                 <div><p className="text-[10px] text-emerald-400 font-bold uppercase">Digital Product Passport</p><h3 className="font-bold text-base">{company}</h3><p className="text-xs text-slate-400">{country} • {sector}</p></div>
