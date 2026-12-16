@@ -3,7 +3,7 @@ import {
   Leaf, ShieldCheck, Factory, Printer, Loader2, Landmark, Lock, Sparkles,
   QrCode, BrainCircuit, Wifi, RefreshCw, Download, Satellite, Banknote, Code2,
   FileSpreadsheet, FileText, AlertTriangle, Globe, Recycle, FlaskConical,
-  CheckCircle2, Scale, Table2
+  CheckCircle2, Scale, 
 } from "lucide-react";
 import { supabase } from "./supabase";
 import { ApiTab, GovTab, VerifyTab } from "./Tabs";
@@ -253,7 +253,7 @@ export default function App() {
 
               <div className="bg-slate-950 p-3 rounded-xl border border-emerald-500/40 space-y-2.5 text-xs">
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <span className="font-bold text-emerald-300 flex items-center gap-1.5"><Table2 className="w-4 h-4" /> {lang === "en" ? "Live Factory Excel Sheet (Auto-Calculates App)" : "লাইভ ফ্যাক্টরি এক্সেল শিট (অটো-ক্যালকুলেটর)"}</span>
+                  <span className="font-bold text-emerald-300 flex items-center gap-1.5"><FileSpreadsheet className="w-4 h-4" /> {lang === "en" ? "Live Factory Excel Sheet (Auto-Calculates App)" : "লাইভ ফ্যাক্টরি এক্সেল শিট (অটো-ক্যালকুলেটর)"}</span>
                   <div className="flex gap-1.5">
                     <button type="button" onClick={() => setShowSheet(!showSheet)} className="bg-emerald-950 text-emerald-300 px-2.5 py-1 rounded border border-emerald-500/40 text-[11px] font-semibold">
                       {showSheet ? "Hide Sheet" : "Open Excel Sheet"}
