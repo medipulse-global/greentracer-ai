@@ -119,6 +119,9 @@ export default function App() {
   const [loggedUser, setLoggedUser] = useState("");
   const [payMethod, setPayMethod] = useState("bKash (+8801568092511)");
   const [trxId, setTrxId] = useState("");
+    const [payments, setPayments] = useState<any[]>([]);
+  const [payoneerInfo, setPayoneerInfo] = useState("");
+
   const [activePlan, setActivePlan] = useState("Global Exporter Pro ($299/mo)");
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("yearly");
   const [adminUnlocked, setAdminUnlocked] = useState(false);
@@ -201,17 +204,45 @@ export default function App() {
   const zkpToken = "zk-SNARK::0x91FA...E40B::VERIFIED";
   const hasAnomaly = (kwh < 500 && (effectiveS1 > 10 || s3a > 10)) || (solar > 95 && water > 95 && verifiedCount === 0);
 
-  const loadList = async () => {
+    const loadList = async () => {
     const { data } = await supabase.from("green_passports").select("*").order("created_at", { ascending: false }).limit(12);
     if (data) setList(data);
+    const { data: payData } = await supabase.from("subscription_payments").select("*").order("created_at", { ascending: false }).limit(20);
+    if (payData) setPayments(payData);
   };
 
   useEffect(() => {
     loadList();
+    const savedPayoneer = localStorage.getItem("gt_payoneer_info");
+    if (savedPayoneer) setPayoneerInfo(savedPayoneer);
     supabase.auth.getUser().then(({ data }) => { if (data?.user?.email) setLoggedUser(data.user.email); });
     const q = new URLSearchParams(window.location.search).get("verify");
     if (q) { setInitVerifyId(q); setTab("verify"); }
   }, []);
+
+  const submitPaymentProof = async () => {
+    if (!trxId.trim()) return alert("Please enter Transaction ID / Bank Ref No.");
+    const { error } = await supabase.from("subscription_payments").insert([{
+      company_name: company || "New Enterprise",
+      user_email: loggedUser || authEmail || "guest@factory.com",
+      plan_name: activePlan,
+      payment_method: payMethod,
+      trx_id: trxId.trim(),
+      status: "Pending"
+    }]);
+    if (error) setMsg("Payment Error: " + error.message);
+    else {
+      setMsg(`Payment Submitted! Plan: ${activePlan} via ${payMethod} (Ref: ${trxId}). Pending Super Admin Verification.`);
+      setTrxId("");
+      loadList();
+    }
+  };
+
+  const approvePayment = async (id: string) => {
+    await supabase.from("subscription_payments").update({ status: "Approved ✅" }).eq("id", id);
+    loadList();
+  };
+
 
   const syncSheet = (next: typeof sheetRow) => {
     setSheetRow(next);
@@ -637,33 +668,31 @@ export default function App() {
               })}
             </div>
 
-            {/* Direct Payment Accounts (bKash, Nagad, Rocket, Midland Bank, Payoneer, nSave) */}
+                        {/* Direct Payment Accounts (bKash, Midland Bank, nSave + Dynamic Payoneer) */}
             <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-6 space-y-4 text-xs">
               <h3 className="font-bold text-base text-emerald-400">Official Payment Channels (Bangladesh &amp; International)</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-1.5">
                   <p className="font-bold text-amber-300">🇧🇩 Bangladesh Local Payments</p>
-                  <p>• <b>bKash / Nagad / Rocket:</b> <span className="font-mono text-emerald-400">+8801568092511</span></p>
-                  <p>• <b>Midland Bank PLC (Savings A/C):</b> Md. Shaharul Islam</p>
+                  <p>• <b>bKash (Personal):</b> <span className="font-mono text-emerald-400">+8801568092511</span></p>
+                  <p>• <b>Midland Bank PLC (Savings A/C):</b> <span className="font-mono text-emerald-400">00091040002504</span> (Md. Shaharul Islam)</p>
                 </div>
                 <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-1.5">
                   <p className="font-bold text-cyan-300">🌍 International Payments (USD / EUR / GBP)</p>
-                  <p>• <b>Payoneer Global Receiving:</b> <span className="font-mono text-emerald-400">greentracerprotocol@gmail.com</span></p>
-                  <p>• <b>nSave USD/EUR Account:</b> <span className="font-mono text-emerald-400">greentracerprotocol@gmail.com</span></p>
+                  <p>• <b>nSave International Account:</b> <span className="font-mono text-emerald-400">304181068251</span> (Md. Shaharul Islam)</p>
+                  {payoneerInfo && <p>• <b>Payoneer Global Receiving:</b> <span className="font-mono text-emerald-400">{payoneerInfo}</span></p>}
                 </div>
               </div>
 
               <div className="flex flex-wrap gap-2 pt-2">
                 <select value={payMethod} onChange={e => setPayMethod(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2">
                   <option>bKash (+8801568092511)</option>
-                  <option>Nagad (+8801568092511)</option>
-                  <option>Rocket (+8801568092511)</option>
-                  <option>Midland Bank Savings A/C</option>
-                  <option>Payoneer (USD/EUR)</option>
-                  <option>nSave International USD</option>
+                  <option>Midland Bank (A/C: 00091040002504)</option>
+                  <option>nSave International (A/C: 304181068251)</option>
+                  {payoneerInfo && <option>Payoneer ({payoneerInfo})</option>}
                 </select>
                 <input placeholder="Enter Transaction ID / Bank Ref No." value={trxId} onChange={e => setTrxId(e.target.value)} className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2" />
-                <button type="button" onClick={() => { if (!trxId) return alert("Enter TrxID"); setMsg(`Payment Submitted! Plan: ${activePlan} via ${payMethod} (Ref: ${trxId}). Pending Super Admin Verification.`); setTrxId(""); }} className="bg-emerald-600 px-4 py-2 rounded-xl font-bold">
+                <button type="button" onClick={submitPaymentProof} className="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-xl font-bold">
                   Submit Payment Proof
                 </button>
               </div>
@@ -673,20 +702,70 @@ export default function App() {
         )}
 
         {tab === "admin" && (
-          <div className="max-w-xl mx-auto bg-slate-900 border border-amber-500/40 rounded-2xl p-6 space-y-4">
-            <h2 className="font-bold text-lg text-amber-400 flex items-center gap-2"><KeyRound className="w-5 h-5" /> Super Admin Governance Vault</h2>
-            <p className="text-xs text-slate-400">Strictly locked for <b>{ARCHITECT_META.name}</b>. No external factory or buyer can alter protocol rules, pricing, or root signatures.</p>
+          <div className="max-w-4xl mx-auto bg-slate-900 border border-amber-500/40 rounded-2xl p-6 space-y-4">
+            <h2 className="font-bold text-lg text-amber-400 flex items-center gap-2"><KeyRound className="w-5 h-5" /> Super Admin Governance &amp; Payment Vault</h2>
+            <p className="text-xs text-slate-400">Strictly locked for <b>{ARCHITECT_META.name}</b>. Manage payment accounts and approve incoming payments below.</p>
             {!adminUnlocked ? (
-              <div className="flex gap-2">
+              <div className="flex gap-2 max-w-md">
                 <input type="password" placeholder="Enter Architect Master PIN" value={adminPin} onChange={e => setAdminPin(e.target.value)} className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
-                <button type="button" onClick={() => adminPin === "2511" ? setAdminUnlocked(true) : alert("Access Denied! Only Engineer Shaharul Islam is authorized.")} className="bg-amber-600 px-4 py-2 rounded-xl text-xs font-bold">Unlock</button>
+                <button type="button" onClick={() => adminPin === "454912" ? setAdminUnlocked(true) : alert("Access Denied! Only Engineer Shaharul Islam is authorized.")} className="bg-amber-600 px-4 py-2 rounded-xl text-xs font-bold">Unlock</button>
               </div>
             ) : (
-              <div className="bg-slate-950 p-4 rounded-xl border border-emerald-500/30 space-y-2 text-xs">
-                <p className="text-emerald-400 font-bold">✅ Authenticated: {ARCHITECT_META.name}</p>
-                <p>Total Anchored Passports in UN Ledger: <b>{list.length}</b></p>
-                <p>Payment Accounts: <b>bKash/Nagad/Rocket (+8801568092511) • Midland Bank • Payoneer • nSave</b></p>
-                <p>Protocol Root Seal: <span className="font-mono text-emerald-300">{ARCHITECT_META.seal}</span></p>
+              <div className="space-y-4 text-xs">
+                <div className="bg-slate-950 p-4 rounded-xl border border-emerald-500/30 space-y-2">
+                  <p className="text-emerald-400 font-bold">✅ Authenticated: {ARCHITECT_META.name}</p>
+                  <p>Total Anchored Passports in UN Ledger: <b>{list.length}</b> | Total Payment Submissions: <b>{payments.length}</b></p>
+                  <p>Active Accounts: <b>bKash (+8801568092511) • Midland Bank (00091040002504) • nSave (304181068251)</b></p>
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
+                    <input
+                      placeholder="Add / Update Payoneer Email or Account ID later..."
+                      value={payoneerInfo}
+                      onChange={e => setPayoneerInfo(e.target.value)}
+                      className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => { localStorage.setItem("gt_payoneer_info", payoneerInfo); alert("Payoneer Account Updated on Live Payment Page!"); }}
+                      className="bg-cyan-600 hover:bg-cyan-500 px-3 py-1.5 rounded-lg font-bold"
+                    >
+                      Save Payoneer
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto bg-slate-950 rounded-xl border border-slate-800">
+                  <table className="w-full text-left">
+                    <thead className="bg-slate-900 text-slate-400">
+                      <tr>
+                        <th className="p-2.5">Enterprise &amp; Email</th>
+                        <th className="p-2.5">Plan</th>
+                        <th className="p-2.5">Method &amp; TrxID</th>
+                        <th className="p-2.5">Status</th>
+                        <th className="p-2.5">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800">
+                      {payments.map((p) => (
+                        <tr key={p.id}>
+                          <td className="p-2.5"><b>{p.company_name}</b><br /><span className="text-[10px] text-slate-400">{p.user_email}</span></td>
+                          <td className="p-2.5 text-emerald-300">{p.plan_name}</td>
+                          <td className="p-2.5">{p.payment_method}<br /><span className="font-mono text-amber-300">{p.trx_id}</span></td>
+                          <td className="p-2.5 font-bold">{p.status}</td>
+                          <td className="p-2.5">
+                            {p.status === "Pending" ? (
+                              <button type="button" onClick={() => approvePayment(p.id)} className="bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 rounded text-[11px] font-bold">Approve ✅</button>
+                            ) : (
+                              <span className="text-emerald-400">Active</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                      {payments.length === 0 && (
+                        <tr><td colSpan={5} className="p-4 text-center text-slate-500">No payment proofs submitted yet.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
