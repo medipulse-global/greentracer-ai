@@ -225,7 +225,10 @@ export default function App() {
     supabase.auth.getUser().then(({ data }) => { if (data?.user?.email) setLoggedUser(data.user.email); });
     const q = new URLSearchParams(window.location.search).get("verify");
     if (q) { setInitVerifyId(q); setTab("verify"); }
-  }, []);
+  }, []);  const [myUsageCount, setMyUsageCount] = useState(0);
+  
+  const passportLimit = adminUnlocked ? 999999 : !approvedPlan ? 3 : approvedPlan.includes("Starter") ? 50 : 999999;
+
   useEffect(() => {
     if (!loggedUser && !company) return;
     supabase
