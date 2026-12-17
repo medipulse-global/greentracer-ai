@@ -125,6 +125,8 @@ export default function App() {
     (p) => p.user_email === loggedUser && p.status.includes("Approved")
   );
   const approvedPlan = approvedPayment?.plan_name;
+  const [myUsageCount, setMyUsageCount] = useState(0);
+  const passportLimit = adminUnlocked ? 999999 : !approvedPlan ? 3 : approvedPlan.includes("Starter") ? 50 : 999999;
 
 
   const [activePlan, setActivePlan] = useState("Global Exporter Pro ($299/mo)");
@@ -224,6 +226,15 @@ export default function App() {
     const q = new URLSearchParams(window.location.search).get("verify");
     if (q) { setInitVerifyId(q); setTab("verify"); }
   }, []);
+  useEffect(() => {
+    if (!loggedUser && !company) return;
+    supabase
+      .from("green_passports")
+      .select("*", { count: "exact", head: true })
+      .eq("company_name", company)
+      .then(({ count }) => { if (count !== null) setMyUsageCount(count); });
+  }, [loggedUser, company, list]);
+
 
   const submitPaymentProof = async () => {
     if (!trxId.trim()) return alert("Please enter Transaction ID / Bank Ref No.");
@@ -426,7 +437,29 @@ export default function App() {
   };
 
   const mintPassport = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault();    if (!loggedUser && !adminUnlocked) {
+      alert("Security Gate: Please login or sign up with your Factory Email first to issue Digital Product Passports!");
+      return;
+    }
+
+    if (!adminUnlocked) {
+      const { count } = await supabase
+        .from("green_passports")
+        .select("*", { count: "exact", head: true })
+        .eq("company_name", company);
+
+      const used = count || 0;
+      if (used >= passportLimit) {
+        alert(
+          !approvedPlan
+            ? `Free Trial Limit Reached (${used}/3 Passports Used)! Please subscribe to SME Factory Starter ($950/yr) or Pro Plan.`
+            : `Starter Plan Limit Reached (${used}/50 Passports Used)! Please upgrade to Global Exporter Pro for Unlimited Passports.`
+        );
+        setTab("plans");
+        return;
+      }
+    }
+
     setSaving(true); setMsg("");
     const { error } = await supabase.from("green_passports").upsert([{
       passport_id: pid, gs1_digital_link: `https://gs1.org{pid}`, digital_hash: ARCHITECT_META.seal, zkp_proof_token: zkpToken,
@@ -498,6 +531,11 @@ export default function App() {
               >
                 📄 Invoice (PDF)
               </button>
+            </span>
+          )}
+          {loggedUser && (
+            <span className="ml-2 bg-slate-800 text-amber-300 border border-amber-500/30 px-2.5 py-0.5 rounded-full text-[11px] font-mono">
+              Passports: {myUsageCount} / {passportLimit === 999999 ? "Unlimited" : passportLimit}
             </span>
           )}
 
