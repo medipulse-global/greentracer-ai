@@ -121,9 +121,11 @@ export default function App() {
   const [trxId, setTrxId] = useState("");
     const [payments, setPayments] = useState<any[]>([]);
   const [payoneerInfo, setPayoneerInfo] = useState("");
-  const approvedPlan = payments.find(
+    const approvedPayment = payments.find(
     (p) => p.user_email === loggedUser && p.status.includes("Approved")
-  )?.plan_name;
+  );
+  const approvedPlan = approvedPayment?.plan_name;
+
 
   const [activePlan, setActivePlan] = useState("Global Exporter Pro ($299/mo)");
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("yearly");
@@ -245,6 +247,87 @@ export default function App() {
     await supabase.from("subscription_payments").update({ status: "Approved ✅" }).eq("id", id);
     loadList();
   };
+  const downloadInvoice = () => {
+    if (!approvedPayment) return;
+    const invWindow = window.open("", "_blank", "width=800,height=900");
+    if (!invWindow) return alert("Please allow pop-ups to download the PDF Invoice.");
+    const invDate = new Date(approvedPayment.created_at || Date.now()).toLocaleDateString("en-GB");
+    const invNo = "INV-" + approvedPayment.id.slice(0, 8).toUpperCase();
+
+    invWindow.document.write(`
+      <html>
+        <head>
+          <title>Invoice_${invNo}_GreenTracer_AI</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 40px; color: #1e293b; }
+            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #10b981; padding-bottom: 20px; }
+            .brand { font-size: 24px; font-weight: bold; color: #065f46; }
+            .badge { background: #d1fae5; color: #065f46; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 13px; }
+            .grid { display: flex; justify-content: space-between; margin-top: 30px; font-size: 14px; line-height: 1.6; }
+            table { width: 100%; border-collapse: collapse; margin-top: 35px; font-size: 14px; }
+            th, td { border: 1px solid #cbd5e1; padding: 12px; text-align: left; }
+            th { background: #f1f5f9; }
+            .footer { margin-top: 60px; display: flex; justify-content: space-between; font-size: 13px; color: #475569; }
+            .sign { border-top: 1px solid #334155; padding-top: 6px; font-weight: bold; color: #0f172a; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <div>
+              <div class="brand">GreenTracer AI</div>
+              <div style="font-size:12px; color:#475569;">UN-DPG • W3C Digital Product Passport & ESG SaaS<br/>Savar, Dhaka, Bangladesh • +8801568092511</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:20px; font-weight:bold;">OFFICIAL INVOICE</div>
+              <div style="font-size:13px; margin:4px 0;">Invoice No: <b>${invNo}</b><br/>Date: ${invDate}</div>
+              <span class="badge">PAID & VERIFIED ✅</span>
+            </div>
+          </div>
+
+          <div class="grid">
+            <div>
+              <b>Billed To (Enterprise):</b><br/>
+              ${approvedPayment.company_name}<br/>
+              Email: ${approvedPayment.user_email}
+            </div>
+            <div style="text-align:right;">
+              <b>Payment Details:</b><br/>
+              Method: ${approvedPayment.payment_method}<br/>
+              TrxID / Ref: <b>${approvedPayment.trx_id}</b>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th>Billing Cycle</th>
+                <th>Status</th>
+                <th>Plan Fee</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>${approvedPayment.plan_name}</b><br/><span style="font-size:12px;color:#64748b;">EU ESPR, CBAM & W3C Verifiable Credential Compliance Access</span></td>
+                <td>Annual (1 Year)</td>
+                <td style="color:#059669;font-weight:bold;">Active</td>
+                <td><b>Included in Plan</b></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="footer">
+            <div>Thank you for choosing GreenTracer AI for Global ESG Compliance.<br/>This is a system-generated verified receipt.</div>
+            <div class="sign">Engineer Md. Shaharul Islam<br/><span style="font-weight:normal;font-size:11px;">Founder & Chief Architect, GreenTracer AI</span></div>
+          </div>
+
+          <script>window.onload = function() { window.print(); }</script>
+        </body>
+      </html>
+    `);
+    invWindow.document.close();
+  };
+
 
 
   const syncSheet = (next: typeof sheetRow) => {
@@ -403,11 +486,21 @@ export default function App() {
           <span className="text-emerald-300 font-medium flex items-center gap-1.5">
             <UserCheck className="w-4 h-4" />
                       {loggedUser ? `Logged in Enterprise: ${loggedUser}` : "Worldwide Factory Portal: Sign up with your factory email to manage your own DPP & Audits"}
-          {approvedPlan && (
-            <span className="ml-2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
-              ✅ Active Plan: {approvedPlan}
+                    {approvedPlan && (
+            <span className="inline-flex items-center gap-2 ml-2">
+              <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+                ✅ Active Plan: {approvedPlan}
+              </span>
+              <button
+                type="button"
+                onClick={downloadInvoice}
+                className="bg-cyan-600 hover:bg-cyan-500 text-white px-2.5 py-0.5 rounded-full text-[11px] font-bold shadow cursor-pointer"
+              >
+                📄 Invoice (PDF)
+              </button>
             </span>
           )}
+
 
           </span>
           {!loggedUser && (
