@@ -125,8 +125,8 @@ export default function App() {
     (p) => p.user_email === loggedUser && p.status.includes("Approved")
   );
   const approvedPlan = approvedPayment?.plan_name;
-  const [myUsageCount, setMyUsageCount] = useState(0);
-  const passportLimit = adminUnlocked ? 999999 : !approvedPlan ? 3 : approvedPlan.includes("Starter") ? 50 : 999999;
+   
+
 
 
   const [activePlan, setActivePlan] = useState("Global Exporter Pro ($299/mo)");
