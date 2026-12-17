@@ -121,6 +121,9 @@ export default function App() {
   const [trxId, setTrxId] = useState("");
     const [payments, setPayments] = useState<any[]>([]);
   const [payoneerInfo, setPayoneerInfo] = useState("");
+  const approvedPlan = payments.find(
+    (p) => p.user_email === loggedUser && p.status.includes("Approved")
+  )?.plan_name;
 
   const [activePlan, setActivePlan] = useState("Global Exporter Pro ($299/mo)");
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("yearly");
@@ -399,7 +402,13 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
           <span className="text-emerald-300 font-medium flex items-center gap-1.5">
             <UserCheck className="w-4 h-4" />
-            {loggedUser ? `Logged in Enterprise: ${loggedUser}` : "Worldwide Factory Portal: Sign up with your factory email to manage your own DPP & Audits"}
+                      {loggedUser ? `Logged in Enterprise: ${loggedUser}` : "Worldwide Factory Portal: Sign up with your factory email to manage your own DPP & Audits"}
+          {approvedPlan && (
+            <span className="ml-2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+              ✅ Active Plan: {approvedPlan}
+            </span>
+          )}
+
           </span>
           {!loggedUser && (
             <div className="flex flex-wrap gap-1.5">
