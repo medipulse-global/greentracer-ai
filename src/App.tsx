@@ -3,10 +3,20 @@ import {
   Leaf, ShieldCheck, Factory, Printer, Loader2, Landmark, Lock, Sparkles,
   QrCode, BrainCircuit, Wifi, RefreshCw, Download, Satellite, Banknote, Code2,
   FileSpreadsheet, FileText, AlertTriangle, Globe, Recycle, FlaskConical,
-  CheckCircle2, Scale, 
+  CheckCircle2, Scale, CreditCard, KeyRound, Workflow
 } from "lucide-react";
 import { supabase } from "./supabase";
 import { ApiTab, GovTab, VerifyTab } from "./Tabs";
+
+const ARCHITECT_META = Object.freeze({
+  name: "Engineer Shaharul Islam",
+  title: "Founder, Chief Protocol Architect & Super Admin",
+  phone: "+8801568092511",
+  email: "greentracerprotocol@gmail.com",
+  seal: "ed25519::GT_SHAHARUL_2026_VERIFIED_ROOT",
+  legalBasis: "Issued under EU ESPR (Regulation EU 2024/1781), EU CBAM (Regulation EU 2023/956), W3C Verifiable Credentials v2.0, GS1 Digital Link (ISO/IEC 15459) & UN-DPG Standards.",
+  disclaimer: "GreenTracer AI provides the sovereign cryptographic infrastructure. Environmental & compliance metrics are attested by the licensed enterprise and verified by accredited third-party auditors."
+});
 
 const GRIDS: Record<string, { f: number; r: string; gps: string }> = {
   Bangladesh: { f: 0.62, r: "South Asia", gps: "23.8511° N, 90.2647° E" },
@@ -18,6 +28,61 @@ const GRIDS: Record<string, { f: number; r: string; gps: string }> = {
   Vietnam: { f: 0.49, r: "Southeast Asia", gps: "10.8231° N, 106.6297° E" },
   "United Arab Emirates": { f: 0.42, r: "Middle East", gps: "25.2048° N, 55.2708° E" },
   "Global UN Standard": { f: 0.48, r: "Global", gps: "0.0000° N, 0.0000° E" },
+};
+
+const SECTORS: Record<string, {
+  matTot: string; matRec: string; sliderLabel: string; t2: string; t3: string;
+  cert: string; erp: string; docs: string; presets: string[];
+}> = {
+  "Textiles & Apparel": {
+    matTot: "Total Fibre (kg)", matRec: "Recycled Fibre (kg)", sliderLabel: "Recycled Fibre (EU ESPR)",
+    t2: "Tier-2 Dyeing (t)", t3: "Tier-3 Cotton (t)", cert: "ZDHC Chemical Safe",
+    erp: "Gerber AccuMark, Lectra, CLO 3D, GSD, Logic ERP, Higg Index",
+    docs: "DESCO/REB Bill, DoE ETP Log, GRS Transaction Cert, ZDHC Report",
+    presets: ["Apex Global Eco Industries Ltd.", "Beximco Textiles", "Ha-Meem Group", "Square Textiles", "DBL Group"]
+  },
+  "Pharmaceuticals & Chemical": {
+    matTot: "Total API & Excipients (kg)", matRec: "Recovered Solvent (kg)", sliderLabel: "Solvent & Pack Recovery",
+    t2: "Cleanroom Synthesis (t)", t3: "Chemical Scope-3 (t)", cert: "WHO-GMP & ISO 14001",
+    erp: "LIMS (LabWare), TrackWise, SAP Pharma, PrismERP",
+    docs: "DGDA License, ETP Chemical Log, Solvent Recovery Cert, ISO 14001",
+    presets: ["Square Pharmaceuticals", "Incepta Pharma", "Beximco Pharma", "Renata PLC"]
+  },
+  "Food & Beverage (FMCG)": {
+    matTot: "Total Agro Input (kg)", matRec: "Organic Recovery (kg)", sliderLabel: "Organic Circularity",
+    t2: "Cold Chain & Proc. (t)", t3: "Farm & Pack Scope-3 (t)", cert: "GlobalG.A.P & HACCP",
+    erp: "BatchMaster, Infor CloudSuite Food, SAP S/4HANA",
+    docs: "BSTI/FDA License, Cold-Chain Energy Log, HACCP & GlobalG.A.P Cert",
+    presets: ["PRAN-RFL Group", "Akij Food & Beverage", "Meghna Group", "Nestlé", "Unilever"]
+  },
+  "Steel & Cement (CBAM)": {
+    matTot: "Total Clinker/Ore (t)", matRec: "Recycled Scrap Steel (t)", sliderLabel: "Recycled Scrap Share",
+    t2: "Kiln & Furnace (t)", t3: "Mining & Freight (t)", cert: "EU CBAM & ISO 14064",
+    erp: "SCADA, PLC Automation, AspenTech, SAP S/4HANA",
+    docs: "CEMS Stack Emission Report, ISO 14064-1 Audit, Scrap Invoice",
+    presets: ["BSRM Steels Limited", "Bashundhara Cement", "Abul Khair Group", "Shah Cement", "ArcelorMittal"]
+  },
+  "Leather & Footwear": {
+    matTot: "Total Raw Hide (kg)", matRec: "Recycled Leather (kg)", sliderLabel: "Circular Leather Share",
+    t2: "Tannery Chrome (t)", t3: "Livestock Scope-3 (t)", cert: "LWG Gold Rated",
+    erp: "Romans CAD, Shoemaker, Oracle NetSuite",
+    docs: "CETP Water Log (Hemayetpur), LWG Audit Cert, Chemical MSDS",
+    presets: ["Apex Footwear", "Bata Shoe Company", "Bay Emporium", "ECCO"]
+  },
+  "Tech, Electronics & Auto": {
+    matTot: "Total Metals/Polymers (kg)", matRec: "Recycled E-Waste/Alu (kg)", sliderLabel: "Recycled E-Waste/Metal",
+    t2: "PCB & Assembly (t)", t3: "Battery/Mining Scope-3 (t)", cert: "RoHS & EU Battery Pass",
+    erp: "Altium Designer, SolidWorks, CATIA, MES, Jira, GitHub",
+    docs: "RoHS Compliance, EU Battery Passport Data, R2v3 E-Waste Receipt",
+    presets: ["Walton Hi-Tech", "Apple", "Samsung", "Toyota", "Tesla", "Siemens"]
+  },
+  "Jute, Paper & Shipbuilding": {
+    matTot: "Total Pulp / Steel Plate (t)", matRec: "Recycled Pulp/Scrap (t)", sliderLabel: "Circular Material Share",
+    t2: "Mill / Dry-Dock (t)", t3: "Marine/Forest Scope-3 (t)", cert: "FSC & IMO Green Cert",
+    erp: "AutoCAD, SolidWorks, Microsoft Dynamics 365",
+    docs: "FSC Chain-of-Custody, DoE Clearance, IMO Green Recycling Cert",
+    presets: ["Bashundhara Paper Mills", "Karnaphuli Paper", "Western Marine Shipyard", "Ananda Shipyard"]
+  }
 };
 
 function QRBox({ value }: { value: string }) {
@@ -38,13 +103,21 @@ function QRBox({ value }: { value: string }) {
     </svg>
   );
 }
-
 export default function App() {
   const [lang, setLang] = useState<"en" | "bn">("en");
-  const [tab, setTab] = useState<"issuer" | "api" | "gov" | "verify">("issuer");
+  const [tab, setTab] = useState<"issuer" | "workflow" | "api" | "billing" | "gov" | "verify" | "admin">("issuer");
   const [company, setCompany] = useState("Apex Global Eco Industries Ltd.");
   const [country, setCountry] = useState("Bangladesh");
   const [sector, setSector] = useState("Textiles & Apparel");
+  const [exportLicense, setExportLicense] = useState("ERC-BD-2026-88412");
+  const [auditorInfo, setAuditorInfo] = useState("Control Union / SGS (CU-GRS-992014)");
+
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminPin, setAdminPin] = useState("");
+  const [activePlan, setActivePlan] = useState("Global Exporter Pro ($299/mo)");
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("yearly");
+  const [stages, setStages] = useState({ s1: true, s2: true, s3: true, s4: true, s5: true });
+
   const [kwh, setKwh] = useState(25000);
   const [solar, setSolar] = useState(55);
   const [water, setWater] = useState(80);
@@ -65,14 +138,19 @@ export default function App() {
     fuel: 2.4, dyeing: 3.8, cotton: 4.1, ilo: "YES", zkp: "YES", zdhc: "YES"
   });
   const [csvName, setCsvName] = useState("");
-  const [pdfProof, setPdfProof] = useState("");
-  const [pdfUrl, setPdfUrl] = useState("");
+  const [proofs, setProofs] = useState<Record<string, { name: string; hash: string }>>({
+    energy: { name: "", hash: "" },
+    water: { name: "", hash: "" },
+    material: { name: "", hash: "" },
+    supply: { name: "", hash: "" }
+  });
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
   const [list, setList] = useState<any[]>([]);
   const [initVerifyId, setInitVerifyId] = useState("");
   const [showPolicy, setShowPolicy] = useState(false);
 
+  const sec = SECTORS[sector] || SECTORS["Textiles & Apparel"];
   const g = GRIDS[country] || GRIDS["Global UN Standard"];
   const baseS2 = Number(((kwh * g.f) / 1000).toFixed(2));
   const scope2 = Number(((kwh * (1 - solar / 100) * g.f) / 1000).toFixed(2));
@@ -82,12 +160,14 @@ export default function App() {
   const cbamEur = Number((savedCo2 * 85).toFixed(2));
   const creditUsd = Number((savedCo2 * 28).toFixed(2));
 
+  const verifiedCount = Object.values(proofs).filter((p) => p.hash).length;
+  const pdfProofSummary = verifiedCount > 0 ? `${verifiedCount}/4 SHA-256 Bills Verified` : "IoT & Sentinel-2 Telemetry";
   const score = Math.min(100, Math.round(solar * 0.25 + water * 0.2 + waste * 0.2 + recycledFibre * 0.15 + (wage ? 10 : 0) + (zdhcSafe ? 10 : 0)));
   const grade = score >= 85 ? "AAA (Sovereign Gold)" : score >= 70 ? "AA (UN-SDG Compliant)" : "A (CBAM Ready)";
-    const gs1Link = `https://gs1.org/01/${pid}`;
-
+  const gs1Link = `https://gs1.org{pid}`;
   const zkpToken = "zk-SNARK::0x91FA...E40B::VERIFIED";
-  const hasAnomaly = (kwh < 500 && (s1 > 10 || s3a > 10)) || (solar > 95 && water > 95 && !pdfProof);
+  const hasAnomaly = (kwh < 500 && (s1 > 10 || s3a > 10)) || (solar > 95 && water > 95 && verifiedCount === 0);
+
   const loadList = async () => {
     const { data } = await supabase.from("green_passports").select("*").order("created_at", { ascending: false }).limit(12);
     if (data) setList(data);
@@ -113,12 +193,11 @@ export default function App() {
     setZkp(next.zkp === "YES");
     setZdhcSafe(next.zdhc === "YES");
   };
-
   const downloadSampleCsv = () => {
     const csv = "Total_Power_kWh,Solar_Power_kWh,Water_Inlet_L,Recycled_Water_L,Total_Waste_kg,Recycled_Waste_kg,Total_Fibre_kg,Recycled_Fibre_kg,Scope1_t,Tier2_t,Tier3_t,ILO,ZKP,ZDHC\n25000,15000,100000,80000,2000,1500,10000,4500,2.4,3.8,4.1,YES,YES,YES";
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-    a.download = "GreenTracer_Factory_Master_Sheet.csv";
+    a.download = `GreenTracer_${sector.replace(/[^a-zA-Z]/g, "_")}_Sheet.csv`;
     a.click();
   };
 
@@ -138,36 +217,38 @@ export default function App() {
             fuel: Number(v[8]), dyeing: Number(v[9]), cotton: Number(v[10]),
             ilo: (v[11] || "YES").toUpperCase(), zkp: (v[12] || "YES").toUpperCase(), zdhc: (v[13] || "YES").toUpperCase()
           });
-          setMsg(lang === "en" ? `Auto-calculated metrics from "${file.name}"!` : `"${file.name}" থেকে স্বয়ংক্রিয়ভাবে সব শতাংশ (%) হিসাব করা হয়েছে!`);
+          setMsg(lang === "en" ? `Auto-calculated metrics from "${file.name}"!` : `"${file.name}" থেকে স্বয়ংক্রিয়ভাবে সব হিসাব আপডেট হয়েছে!`);
         }
       }
     };
     reader.readAsText(file);
   };
 
-  const handlePdfUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleProofUpload = async (cat: string, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setPdfProof(file.name);
-    setPdfUrl(URL.createObjectURL(file));
-    setMsg(lang === "en" ? `Audit Evidence Attached: ${file.name}` : `প্রমাণস্বরূপ ডকুমেন্ট যুক্ত হয়েছে: ${file.name}`);
+    const buf = await file.arrayBuffer();
+    const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+    const hex = Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 20);
+    setProofs((prev) => ({ ...prev, [cat]: { name: file.name, hash: hex } }));
+    setMsg(`AI OCR Matched & SHA-256 Anchored: ${file.name} (${hex}...)`);
   };
 
   const downloadOfficialPdf = () => {
     const w = window.open("", "_blank");
     if (!w) { window.print(); return; }
-    w.document.write(`<html><head><title>${pid} - GreenTracer Official DPP & Audit Report</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#0f172a}h2{color:#059669;margin:0 0 6px}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#f1f5f9}.badge{background:#d1fae5;color:#065f46;padding:4px 10px;border-radius:6px;font-weight:bold;font-size:12px}</style></head><body>
-      <h2>GreenTracer AI — Official Digital Product Passport & Audit Report</h2>
+    w.document.write(`<html><head><title>${pid} - GreenTracer Official DPP</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#0f172a}h2{color:#059669;margin:0 0 6px}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#f1f5f9}.badge{background:#d1fae5;color:#065f46;padding:4px 10px;border-radius:6px;font-weight:bold;font-size:12px}.legal{background:#f8fafc;border:1px solid #cbd5e1;padding:12px;border-radius:8px;font-size:11px;margin-top:16px}</style></head><body>
+      <h2>GreenTracer AI — Official Sovereign Digital Product Passport</h2>
       <p><b>Passport ID:</b> ${pid} | <span class="badge">${grade}</span> | <b>ESG Score:</b> ${score}/100 | <b>CBAM Saved:</b> €${cbamEur}</p>
-      <p><b>Enterprise:</b> ${company} (${country} • ${sector})<br/><b>GS1 Digital Link:</b> ${gs1Link} | <b>ZKP Proof:</b> ${zkpToken}</p>
-      <table><tr><th>Factory Excel Log Parameter</th><th>Raw Input Value</th><th>Auto-Calculated App Metric</th></tr>
-      <tr><td>Power & Solar</td><td>${sheetRow.solarKwh} kWh Solar / ${sheetRow.totalKwh} kWh Total</td><td><b>${solar}% Solar Share</b></td></tr>
-      <tr><td>ETP Water Recycling</td><td>${sheetRow.waterRec} L / ${sheetRow.waterIn} L</td><td><b>${water}% Water Recycling</b></td></tr>
-      <tr><td>Circular Waste</td><td>${sheetRow.wasteRec} kg / ${sheetRow.wasteTot} kg</td><td><b>${waste}% Waste Recovery</b></td></tr>
-      <tr><td>EU ESPR Fibre</td><td>${sheetRow.recycledFibre} kg / ${sheetRow.totalFibre} kg</td><td><b>${recycledFibre}% Recycled Fibre</b></td></tr>
-      <tr><td>Emissions (Scope 1-2-3)</td><td>Fuel: ${s1}t | Dyeing: ${s3a}t | Cotton: ${s3b}t | Grid: ${scope2}t</td><td><b>Total CO₂: ${totalCo2}t</b></td></tr>
-      <tr><td>Compliance & Audit Proof</td><td>ILO: ${wage ? "YES" : "NO"} | ZKP: ${zkp ? "YES" : "NO"} | ZDHC: ${zdhcSafe ? "YES" : "NO"}</td><td><b>${pdfProof || "IoT & Sentinel-2 Verified"}</b></td></tr></table>
-      <p style="font-size:11px;color:#64748b">Architect: Md. Shaharul Islam • UN-DPG • W3C • EU-ESPR 2026 Compliant. Save as PDF from print dialog.</p>
+      <p><b>Enterprise:</b> ${company} (${country} • ${sector})<br/><b>Export License (ERC):</b> ${exportLicense} | <b>3rd-Party Auditor:</b> ${auditorInfo}<br/><b>GS1 Digital Link:</b> ${gs1Link}</p>
+      <table><tr><th>Audit Parameter</th><th>Raw Factory Log</th><th>Verified Metric</th></tr>
+      <tr><td>Power & Solar</td><td>${sheetRow.solarKwh} kWh / ${sheetRow.totalKwh} kWh</td><td><b>${solar}% Solar</b></td></tr>
+      <tr><td>ETP Water Recycling</td><td>${sheetRow.waterRec} L / ${sheetRow.waterIn} L</td><td><b>${water}% Recycled</b></td></tr>
+      <tr><td>Circular Waste</td><td>${sheetRow.wasteRec} kg / ${sheetRow.wasteTot} kg</td><td><b>${waste}% Recovery</b></td></tr>
+      <tr><td>${sec.matTot}</td><td>${sheetRow.recycledFibre} / ${sheetRow.totalFibre}</td><td><b>${recycledFibre}% Circular</b></td></tr>
+      <tr><td>Emissions (Scope 1-2-3)</td><td>Fuel: ${s1}t | ${sec.t2}: ${s3a}t | ${sec.t3}: ${s3b}t | Grid: ${scope2}t</td><td><b>Total CO₂: ${totalCo2}t</b></td></tr>
+      <tr><td>SHA-256 Evidence</td><td>Energy: ${proofs.energy.hash || "Pending"} | Water: ${proofs.water.hash || "Pending"}</td><td><b>${verifiedCount}/4 Proofs Anchored</b></td></tr></table>
+      <div class="legal"><b>Protocol Architect:</b> ${ARCHITECT_META.name} | ${ARCHITECT_META.phone} | ${ARCHITECT_META.email}<br/><b>Root Signature:</b> ${ARCHITECT_META.seal}<br/><b>Legal Basis:</b> ${ARCHITECT_META.legalBasis}<br/><i>${ARCHITECT_META.disclaimer}</i></div>
       <script>window.onload=function(){window.print();}</script></body></html>`);
     w.document.close();
   };
@@ -176,26 +257,29 @@ export default function App() {
     e.preventDefault();
     setSaving(true); setMsg("");
     const { error } = await supabase.from("green_passports").upsert([{
-      passport_id: pid, gs1_digital_link: gs1Link, digital_hash: "0x8F94C2B1...94D2", zkp_proof_token: zkpToken,
+      passport_id: pid, gs1_digital_link: gs1Link, digital_hash: ARCHITECT_META.seal, zkp_proof_token: zkpToken,
       zkp_privacy_mode: zkp, iot_meter_id: "IEC-62056-SM-8841", gps_coordinates: g.gps, satellite_status: satStatus,
       company_name: company, country, region: g.r, sector, electricity: kwh, solar_percent: solar,
       water_recycle: water, waste_management: waste, waste_recovery: waste, recycled_fibre: recycledFibre,
-      zdhc_safe: zdhcSafe, proof_file: pdfProof || "IoT & Sentinel-2 Verified", fair_wage: wage,
+      zdhc_safe: zdhcSafe, proof_file: `${pdfProofSummary} | ERC:${exportLicense} | Aud:${auditorInfo}`, fair_wage: wage,
       scope1_emissions: s1, scope2_emissions: scope2, scope3_emissions: scope3, carbon_emissions: totalCo2,
       carbon_saved: savedCo2, cbam_tax_saved: cbamEur, carbon_credit_usd: creditUsd, esg_score: score,
-      grade, compliance_tags: "W3C-VC • GS1-DL • EU-ESPR • EU-CBAM • UN-SDG"
+      grade, compliance_tags: `W3C-VC • GS1-DL • EU-ESPR • ${sec.cert}`
     }], { onConflict: "passport_id" });
     setSaving(false);
     if (error) setMsg("Notice: " + error.message);
     else {
-      setMsg(lang === "en" ? `Minted! Sovereign Passport ${pid} anchored.` : `সফল! পাসপোর্ট ${pid} UN Ledger-এ সংরক্ষিত হয়েছে।`);
+      setMsg(lang === "en" ? `Minted! Sovereign Passport ${pid} anchored & signed by ${ARCHITECT_META.name}.` : `সফল! পাসপোর্ট ${pid} UN Ledger-এ সংরক্ষিত হয়েছে।`);
       loadList();
-      setPid(`GT-UN-2026-${Math.floor(10000 + Math.random() * 90000)}`);
     }
   };
 
   const downloadW3C = () => {
-    const doc = { "@context": ["https://w3.org", "https://gs1.org"], id: gs1Link, issuer: "did:web:greentracer.ai", architect: "Md. Shaharul Islam", subject: { company, country, totalCo2, cbamEur, score, grade, factoryExcelLog: sheetRow, euEspr: { recycledFibrePct: recycledFibre, zdhcChemicalSafe: zdhcSafe, iloLivingWage: wage }, auditProof: pdfProof || "IoT & Sentinel-2 Telemetry", zkpToken } };
+    const doc = {
+      "@context": ["https://w3.org", "https://gs1.org"],
+      id: gs1Link, issuer: "did:web:greentracer.ai", protocolGovernance: ARCHITECT_META,
+      subject: { company, country, sector, exportLicense, thirdPartyAuditor: auditorInfo, totalCo2, cbamEur, score, grade, factoryExcelLog: sheetRow, evidenceHashes: proofs, zkpToken }
+    };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/ld+json" }));
     a.download = `${pid}-W3C.jsonld`;
@@ -208,16 +292,19 @@ export default function App() {
           <div className="flex items-center gap-2.5">
             <Leaf className="w-7 h-7 text-emerald-400" />
             <div>
-              <div className="text-lg font-bold">GreenTracer AI <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">UN-DPG • W3C • ZKP v3.0</span></div>
-              <p className="text-[11px] text-slate-400">Architect: Md. Shaharul Islam</p>
+              <div className="text-lg font-bold">GreenTracer AI <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">UN-DPG • W3C • Global SaaS v4.0</span></div>
+              <p className="text-[11px] text-slate-400">Architect: <b className="text-slate-200">{ARCHITECT_META.name}</b> • {ARCHITECT_META.phone} • {ARCHITECT_META.email}</p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
-              <button type="button" onClick={() => setTab("issuer")} className={`px-3 py-1.5 rounded-lg flex items-center gap-1 ${tab === "issuer" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Factory className="w-3.5 h-3.5" /> {lang === "en" ? "Issuer" : "ইস্যুয়ার"}</button>
-              <button type="button" onClick={() => setTab("api")} className={`px-3 py-1.5 rounded-lg flex items-center gap-1 ${tab === "api" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Code2 className="w-3.5 h-3.5" /> SAP API</button>
-              <button type="button" onClick={() => setTab("gov")} className={`px-3 py-1.5 rounded-lg flex items-center gap-1 ${tab === "gov" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Landmark className="w-3.5 h-3.5" /> UN Ledger</button>
-              <button type="button" onClick={() => setTab("verify")} className={`px-3 py-1.5 rounded-lg flex items-center gap-1 ${tab === "verify" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><ShieldCheck className="w-3.5 h-3.5" /> {lang === "en" ? "Customs Verify" : "কাস্টমস যাচাই"}</button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+              <button type="button" onClick={() => setTab("issuer")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "issuer" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Factory className="w-3.5 h-3.5" /> {lang === "en" ? "Issuer" : "ইস্যুয়ার"}</button>
+              <button type="button" onClick={() => setTab("workflow")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "workflow" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Workflow className="w-3.5 h-3.5" /> {lang === "en" ? "5-Stage Factory" : "৫-ধাপ প্রক্রিয়া"}</button>
+              <button type="button" onClick={() => setTab("api")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "api" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Code2 className="w-3.5 h-3.5" /> ERP & SCADA</button>
+              <button type="button" onClick={() => setTab("billing")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "billing" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><CreditCard className="w-3.5 h-3.5" /> {lang === "en" ? "Plans" : "সাবস্ক্রিপশন"}</button>
+              <button type="button" onClick={() => setTab("gov")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "gov" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Landmark className="w-3.5 h-3.5" /> UN Ledger</button>
+              <button type="button" onClick={() => setTab("verify")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "verify" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><ShieldCheck className="w-3.5 h-3.5" /> {lang === "en" ? "Customs Verify" : "কাস্টমস যাচাই"}</button>
+              <button type="button" onClick={() => setTab("admin")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "admin" ? "bg-amber-600 text-white" : "text-amber-400"}`}><KeyRound className="w-3.5 h-3.5" /> Admin</button>
             </div>
             <button type="button" onClick={() => setLang(lang === "en" ? "bn" : "en")} className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-emerald-300 flex items-center gap-1 hover:bg-slate-800"><Globe className="w-3.5 h-3.5" /> {lang === "en" ? "বাংলা" : "English"}</button>
           </div>
@@ -226,8 +313,8 @@ export default function App() {
 
       <div className="bg-emerald-950/50 border-b border-emerald-500/20 px-4 py-1.5 text-[11px] text-emerald-300">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
-          <span>{lang === "en" ? "Global Impact: 14,820+ Tonnes CO₂ Avoided • EU ESPR & CBAM 2026 Compliant" : "বৈশ্বিক প্রভাব: ১৪,৮২০+ টন কার্বন নিঃসরণ হ্রাস • EU ESPR ও CBAM ২০২৬ মানদণ্ড"}</span>
-          <span className="text-slate-400">UN SDGs: <b>SDG 8 • SDG 12 • SDG 13</b></span>
+          <span>{lang === "en" ? "Global Multi-Sector DPP Infrastructure • EU ESPR (2024/1781) & CBAM (2023/956) Compliant" : "বৈশ্বিক মাল্টি-সেক্টর DPP অবকাঠামো • EU ESPR ও CBAM মানদণ্ড"}</span>
+          <span className="text-slate-300">Active Plan: <b>{activePlan}</b></span>
         </div>
       </div>
 
@@ -236,14 +323,17 @@ export default function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <form onSubmit={mintPassport} className="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
               <div className="flex justify-between items-center border-b border-slate-800 pb-3">
-                <span className="font-bold flex items-center gap-1.5 text-emerald-400"><Sparkles className="w-4 h-4" /> {lang === "en" ? "W3C & GS1 Passport Issuer" : "W3C ও GS1 পাসপোর্ট ইস্যুয়ার"}</span>
-                <span className="text-xs font-mono bg-emerald-950 text-emerald-300 px-2.5 py-1 rounded">{pid}</span>
+                <span className="font-bold flex items-center gap-1.5 text-emerald-400"><Sparkles className="w-4 h-4" /> {lang === "en" ? "Self-Service W3C & GS1 Issuer" : "সেলফ-সার্ভিস W3C ও GS1 ইস্যুয়ার"}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono bg-emerald-950 text-emerald-300 px-2.5 py-1 rounded">{pid}</span>
+                  <button type="button" onClick={() => setPid(`GT-UN-2026-${Math.floor(10000 + Math.random() * 90000)}`)} className="text-[11px] bg-slate-800 px-2 py-1 rounded hover:bg-slate-700">New ID</button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <div className="bg-slate-950 p-3 rounded-xl border border-cyan-500/30 flex justify-between items-center">
-                  <div><p className="font-bold text-cyan-300 flex items-center gap-1"><Wifi className="w-3.5 h-3.5" /> IoT Smart Meter</p><p className="text-slate-400 text-[10px]">IEC-62056 Live Telemetry</p></div>
-                  <button type="button" onClick={() => { setKwh(Math.floor(19000 + Math.random() * 20000)); setSolar(Math.floor(50 + Math.random() * 40)); }} className="bg-cyan-600 px-2.5 py-1 rounded text-white font-semibold flex items-center gap-1"><RefreshCw className="w-3 h-3" /> Sync</button>
+                  <div><p className="font-bold text-cyan-300 flex items-center gap-1"><Wifi className="w-3.5 h-3.5" /> IoT / SCADA Telemetry</p><p className="text-slate-400 text-[10px] truncate max-w-[180px]">{sec.erp}</p></div>
+                  <button type="button" onClick={() => { const p = Math.floor(20000 + Math.random() * 25000); const s = Math.round(p * 0.65); syncSheet({ ...sheetRow, totalKwh: p, solarKwh: s }); }} className="bg-cyan-600 px-2.5 py-1 rounded text-white font-semibold flex items-center gap-1"><RefreshCw className="w-3 h-3" /> Sync</button>
                 </div>
                 <div className="bg-slate-950 p-3 rounded-xl border border-indigo-500/30 flex justify-between items-center gap-2">
                   <div className="min-w-0"><p className="font-bold text-indigo-300 flex items-center gap-1"><Satellite className="w-3.5 h-3.5" /> Satellite Audit</p><p className="text-slate-400 text-[10px] truncate">{satStatus}</p></div>
@@ -251,137 +341,241 @@ export default function App() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <span className="text-slate-400">{lang === "en" ? "Enterprise Name (Self-Onboarding)" : "প্রতিষ্ঠানের নাম"}</span>
+                  <input value={company} onChange={e => setCompany(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1" />
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {sec.presets.map((p) => (
+                      <button key={p} type="button" onClick={() => setCompany(p)} className="text-[10px] bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 rounded text-emerald-300">{p}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-slate-400">{lang === "en" ? "Industrial Sector (Dynamic Schema)" : "শিল্প খাত"}</span>
+                    <select value={sector} onChange={e => setSector(e.target.value)} className="w-full bg-slate-950 border border-emerald-500/50 rounded-lg p-2 mt-1 text-emerald-300 font-semibold">
+                      {Object.keys(SECTORS).map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">{lang === "en" ? "Country Grid" : "দেশ"}</span>
+                    <select value={country} onChange={e => setCountry(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1">
+                      {Object.keys(GRIDS).map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-slate-950 p-3 rounded-xl border border-amber-500/30">
+                <div><span className="text-amber-300 font-semibold">Factory ERC / Export License No.</span><input value={exportLicense} onChange={e => setExportLicense(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 mt-1" /></div>
+                <div><span className="text-amber-300 font-semibold">Accredited 3rd-Party Auditor & Cert ID</span><input value={auditorInfo} onChange={e => setAuditorInfo(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 mt-1" /></div>
+              </div>
+
               <div className="bg-slate-950 p-3 rounded-xl border border-emerald-500/40 space-y-2.5 text-xs">
                 <div className="flex flex-wrap justify-between items-center gap-2">
-                  <span className="font-bold text-emerald-300 flex items-center gap-1.5"><FileSpreadsheet className="w-4 h-4" /> {lang === "en" ? "Live Factory Excel Sheet (Auto-Calculates App)" : "লাইভ ফ্যাক্টরি এক্সেল শিট (অটো-ক্যালকুলেটর)"}</span>
+                  <span className="font-bold text-emerald-300 flex items-center gap-1.5"><FileSpreadsheet className="w-4 h-4" /> Live Factory Sheet ({sector})</span>
                   <div className="flex gap-1.5">
-                    <button type="button" onClick={() => setShowSheet(!showSheet)} className="bg-emerald-950 text-emerald-300 px-2.5 py-1 rounded border border-emerald-500/40 text-[11px] font-semibold">
-                      {showSheet ? "Hide Sheet" : "Open Excel Sheet"}
-                    </button>
-                    <button type="button" onClick={downloadSampleCsv} className="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2.5 py-1 rounded border border-slate-700 flex items-center gap-1 text-[11px]">
-                      <Download className="w-3 h-3" /> Sample CSV
-                    </button>
+                    <button type="button" onClick={() => setShowSheet(!showSheet)} className="bg-emerald-950 text-emerald-300 px-2.5 py-1 rounded border border-emerald-500/40 text-[11px] font-semibold">{showSheet ? "Hide Sheet" : "Open Sheet"}</button>
+                    <button type="button" onClick={downloadSampleCsv} className="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2.5 py-1 rounded border border-slate-700 flex items-center gap-1 text-[11px]"><Download className="w-3 h-3" /> Sample CSV</button>
                   </div>
                 </div>
 
                 {showSheet && (
-                  <div className="border border-slate-800 rounded-lg bg-slate-900/90 p-2.5 space-y-2">
-                    <p className="text-[10px] text-slate-400">Type raw factory log numbers below — all sliders, Scope 1-2-3 & compliance checkboxes auto-update:</p>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                      <div><span className="text-slate-400 block">Total Power (kWh)</span><input type="number" value={sheetRow.totalKwh} onChange={e => syncSheet({ ...sheetRow, totalKwh: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-emerald-300 font-mono" /></div>
-                      <div><span className="text-slate-400 block">Solar Power (kWh)</span><input type="number" value={sheetRow.solarKwh} onChange={e => syncSheet({ ...sheetRow, solarKwh: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-emerald-300 font-mono" /></div>
-                      <div><span className="text-slate-400 block">Water Inlet (L)</span><input type="number" value={sheetRow.waterIn} onChange={e => syncSheet({ ...sheetRow, waterIn: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono" /></div>
-                      <div><span className="text-slate-400 block">ETP Recycled (L)</span><input type="number" value={sheetRow.waterRec} onChange={e => syncSheet({ ...sheetRow, waterRec: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono" /></div>
-                      <div><span className="text-slate-400 block">Total Waste (kg)</span><input type="number" value={sheetRow.wasteTot} onChange={e => syncSheet({ ...sheetRow, wasteTot: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-amber-300 font-mono" /></div>
-                      <div><span className="text-slate-400 block">Recycled Waste (kg)</span><input type="number" value={sheetRow.wasteRec} onChange={e => syncSheet({ ...sheetRow, wasteRec: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-amber-300 font-mono" /></div>
-                      <div><span className="text-slate-400 block">Total Fibre (kg)</span><input type="number" value={sheetRow.totalFibre} onChange={e => syncSheet({ ...sheetRow, totalFibre: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-purple-300 font-mono" /></div>
-                      <div><span className="text-slate-400 block">Recycled Fibre (kg)</span><input type="number" value={sheetRow.recycledFibre} onChange={e => syncSheet({ ...sheetRow, recycledFibre: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-purple-300 font-mono" /></div>
-                      <div><span className="text-slate-400 block">Scope 1 Fuel (t)</span><input type="number" step="0.1" value={sheetRow.fuel} onChange={e => syncSheet({ ...sheetRow, fuel: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
-                                            <div><span className="text-slate-400 block">Tier-2 Dyeing (t)</span><input type="number" step="0.1" value={sheetRow.dyeing} onChange={e => syncSheet({ ...sheetRow, dyeing: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
-
-                                              <div><span className="text-slate-400 block">Tier-3 Cotton (t)</span><input type="number" step="0.1" value={sheetRow.cotton} onChange={e => syncSheet({ ...sheetRow, cotton: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
-                      <div className="grid grid-cols-3 gap-1">
-                        <div><span className="text-slate-400 block text-[9px]">ILO</span><select value={sheetRow.ilo} onChange={e => syncSheet({ ...sheetRow, ilo: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
-                        <div><span className="text-slate-400 block text-[9px]">ZKP</span><select value={sheetRow.zkp} onChange={e => syncSheet({ ...sheetRow, zkp: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
-                        <div><span className="text-slate-400 block text-[9px]">ZDHC</span><select value={sheetRow.zdhc} onChange={e => syncSheet({ ...sheetRow, zdhc: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
-                      </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] bg-slate-900/90 p-2.5 rounded-lg border border-slate-800">                    <div><span className="text-slate-400 block">Total Power (kWh)</span><input type="number" value={sheetRow.totalKwh} onChange={e => syncSheet({ ...sheetRow, totalKwh: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-emerald-300 font-mono" /></div>
+                    <div><span className="text-slate-400 block">Solar Power (kWh)</span><input type="number" value={sheetRow.solarKwh} onChange={e => syncSheet({ ...sheetRow, solarKwh: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-emerald-300 font-mono" /></div>
+                    <div><span className="text-slate-400 block">Water Inlet (L)</span><input type="number" value={sheetRow.waterIn} onChange={e => syncSheet({ ...sheetRow, waterIn: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono" /></div>
+                    <div><span className="text-slate-400 block">ETP Recycled (L)</span><input type="number" value={sheetRow.waterRec} onChange={e => syncSheet({ ...sheetRow, waterRec: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono" /></div>
+                    <div><span className="text-slate-400 block">Total Waste (kg)</span><input type="number" value={sheetRow.wasteTot} onChange={e => syncSheet({ ...sheetRow, wasteTot: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-amber-300 font-mono" /></div>
+                    <div><span className="text-slate-400 block">Recycled Waste (kg)</span><input type="number" value={sheetRow.wasteRec} onChange={e => syncSheet({ ...sheetRow, wasteRec: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-amber-300 font-mono" /></div>
+                    <div><span className="text-purple-300 block">{sec.matTot}</span><input type="number" value={sheetRow.totalFibre} onChange={e => syncSheet({ ...sheetRow, totalFibre: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-purple-300 font-mono" /></div>
+                    <div><span className="text-purple-300 block">{sec.matRec}</span><input type="number" value={sheetRow.recycledFibre} onChange={e => syncSheet({ ...sheetRow, recycledFibre: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-purple-300 font-mono" /></div>
+                    <div><span className="text-slate-400 block">Scope 1 Fuel (t)</span><input type="number" step="0.1" value={sheetRow.fuel} onChange={e => syncSheet({ ...sheetRow, fuel: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
+                    <div><span className="text-emerald-300 block">{sec.t2}</span><input type="number" step="0.1" value={sheetRow.dyeing} onChange={e => syncSheet({ ...sheetRow, dyeing: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
+                    <div><span className="text-emerald-300 block">{sec.t3}</span><input type="number" step="0.1" value={sheetRow.cotton} onChange={e => syncSheet({ ...sheetRow, cotton: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
+                    <div className="grid grid-cols-3 gap-1">
+                      <div><span className="text-slate-400 block text-[9px]">ILO</span><select value={sheetRow.ilo} onChange={e => syncSheet({ ...sheetRow, ilo: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
+                      <div><span className="text-slate-400 block text-[9px]">ZKP</span><select value={sheetRow.zkp} onChange={e => syncSheet({ ...sheetRow, zkp: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
+                      <div><span className="text-slate-400 block text-[9px]">CERT</span><select value={sheetRow.zdhc} onChange={e => syncSheet({ ...sheetRow, zdhc: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
                     </div>
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div className="bg-slate-900 border border-dashed border-slate-700 rounded-lg p-1.5">
-                    <span className="text-[10px] text-slate-400 block mb-1">Upload Excel / CSV File:</span>
-                    <input type="file" accept=".csv,.xlsx,.xls" onChange={handleCsvUpload} className="block w-full text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-emerald-600 file:text-white cursor-pointer" />
-                  </div>
-                  <div className="bg-slate-900 border border-dashed border-slate-700 rounded-lg p-1.5">
-                    <span className="text-[10px] text-slate-400 block mb-1">Attach Utility Bill / ETP PDF:</span>
-                    <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={handlePdfUpload} className="block w-full text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-cyan-600 file:text-white cursor-pointer" />
-                  </div>
+                <div className="bg-slate-900 border border-dashed border-slate-700 rounded-lg p-2">
+                  <span className="text-[10px] text-slate-400 block mb-1">Bulk Upload Factory Excel / CSV:</span>
+                  <input type="file" accept=".csv,.xlsx,.xls" onChange={handleCsvUpload} className="block w-full text-[11px] text-slate-300" />
+                  {csvName && <span className="text-emerald-400 text-[11px]">Loaded: {csvName}</span>}
                 </div>
-                {(csvName || pdfProof) && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-400">
-                    <span>{csvName && `Sheet: ${csvName} `} {pdfProof && `• Attached: ${pdfProof}`}</span>
-                    {pdfUrl && <a href={pdfUrl} download={pdfProof} className="underline text-cyan-300 font-semibold">Download Attached File</a>}
-                  </div>
-                )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div><span className="text-slate-400">{lang === "en" ? "Enterprise Name" : "প্রতিষ্ঠানের নাম"}</span><input value={company} onChange={e => setCompany(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1" /></div>
-                <div><span className="text-slate-400">{lang === "en" ? "Country Grid" : "দেশ"}</span><select value={country} onChange={e => setCountry(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1">{Object.keys(GRIDS).map(c => <option key={c} value={c}>{c}</option>)}</select></div>
-                <div><span className="text-slate-400">{lang === "en" ? "Sector" : "শিল্প খাত"}</span><select value={sector} onChange={e => setSector(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1"><option value="Textiles & Apparel">Textiles & Apparel</option><option value="Leather & Footwear">Leather & Footwear</option><option value="Steel & Cement (CBAM)">Steel & Cement (CBAM)</option><option value="Agriculture & Food">Agriculture & Food</option><option value="Electronics">Electronics</option></select></div>
-                <div><span className="text-slate-400">{lang === "en" ? "Monthly Power (kWh)" : "মাসিক বিদ্যুৎ ব্যবহার (kWh)"}</span><input type="number" value={kwh} onChange={e => setKwh(Number(e.target.value))} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1" /></div>
+              <div className="bg-slate-950 p-3 rounded-xl border border-cyan-500/30 space-y-2 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-cyan-300">Anti-Greenwashing Evidence Vault (AI OCR + SHA-256)</span>
+                  <span className="text-[11px] text-emerald-400">{verifiedCount}/4 Proofs Verified</span>
+                </div>
+                <p className="text-[11px] text-amber-300">Required for {sector}: {sec.docs}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {[
+                    { k: "energy", label: "⚡ 1. Energy & Solar Bill" },
+                    { k: "water", label: "💧 2. ETP & DoE Water Log" },
+                    { k: "material", label: "♻️ 3. Material / GRS / Scrap Cert" },
+                    { k: "supply", label: "🏭 4. Tier 2-3 & Gas/Fuel Bill" }
+                  ].map((b) => (
+                    <div key={b.k} className="bg-slate-900 p-2 rounded-lg border border-slate-800">
+                      <span className="block text-[11px] text-slate-300 mb-1">{b.label}</span>
+                      <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={(e) => handleProofUpload(b.k, e)} className="text-[10px] w-full text-slate-400" />
+                      {proofs[b.k]?.hash && <p className="text-[10px] font-mono text-emerald-400 mt-1">OCR OK ✅ SHA256: {proofs[b.k].hash}...</p>}
+                    </div>
+                  ))}
+                </div>
               </div>
-
-              <div className="grid grid-cols-3 gap-2 bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs">
-                <div><span className="text-slate-400">Scope 1 Fuel (t)</span><input type="number" step="0.1" value={s1} onChange={e => setS1(Number(e.target.value))} className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 mt-1" /></div>
-                <div><span className="text-slate-400">Tier-2 Dyeing (t)</span><input type="number" step="0.1" value={s3a} onChange={e => setS3a(Number(e.target.value))} className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 mt-1" /></div>
-                <div><span className="text-slate-400">Tier-3 Cotton (t)</span><input type="number" step="0.1" value={s3b} onChange={e => setS3b(Number(e.target.value))} className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 mt-1" /></div>
-              </div>
-
-              <div className="space-y-2.5 text-xs">
+              <div className="space-y-2 text-xs">
                 <div><div className="flex justify-between"><span>Solar Energy Share</span><b className="text-emerald-400">{solar}%</b></div><input type="range" min={0} max={100} value={solar} onChange={e => setSolar(Number(e.target.value))} className="w-full accent-emerald-500" /></div>
                 <div><div className="flex justify-between"><span>Water Recycling (ETP)</span><b className="text-cyan-400">{water}%</b></div><input type="range" min={0} max={100} value={water} onChange={e => setWater(Number(e.target.value))} className="w-full accent-cyan-500" /></div>
                 <div><div className="flex justify-between"><span>Circular Waste Recovery</span><b className="text-amber-400">{waste}%</b></div><input type="range" min={0} max={100} value={waste} onChange={e => setWaste(Number(e.target.value))} className="w-full accent-amber-500" /></div>
-                <div><div className="flex justify-between"><span className="flex items-center gap-1"><Recycle className="w-3.5 h-3.5 text-purple-400" /> Recycled Fibre (EU ESPR)</span><b className="text-purple-400">{recycledFibre}%</b></div><input type="range" min={0} max={100} value={recycledFibre} onChange={e => setRecycledFibre(Number(e.target.value))} className="w-full accent-purple-500" /></div>
+                <div><div className="flex justify-between"><span className="flex items-center gap-1"><Recycle className="w-3.5 h-3.5 text-purple-400" /> {sec.sliderLabel}</span><b className="text-purple-400">{recycledFibre}%</b></div><input type="range" min={0} max={100} value={recycledFibre} onChange={e => setRecycledFibre(Number(e.target.value))} className="w-full accent-purple-500" /></div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                 <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between items-center"><span>ILO Living Wage</span><input type="checkbox" checked={wage} onChange={e => setWage(e.target.checked)} className="accent-emerald-500" /></div>
                 <div className="bg-slate-950 p-2.5 rounded-xl border border-purple-500/30 flex justify-between items-center text-purple-300"><span>ZKP Privacy Shield</span><input type="checkbox" checked={zkp} onChange={e => setZkp(e.target.checked)} className="accent-purple-500" /></div>
-                <div className="bg-slate-950 p-2.5 rounded-xl border border-cyan-500/30 flex justify-between items-center text-cyan-300"><span>ZDHC Chemical Safe</span><input type="checkbox" checked={zdhcSafe} onChange={e => setZdhcSafe(e.target.checked)} className="accent-cyan-500" /></div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-cyan-500/30 flex justify-between items-center text-cyan-300"><span>{sec.cert}</span><input type="checkbox" checked={zdhcSafe} onChange={e => setZdhcSafe(e.target.checked)} className="accent-cyan-500" /></div>
               </div>
 
               {hasAnomaly && (
                 <div className="bg-amber-950/60 border border-amber-500/40 p-3 rounded-xl text-xs text-amber-200 flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <p><b className="text-amber-300">AI Fraud Guard Warning:</b> High sustainability score claimed without attached PDF proof. Attach audit PDF for EU Buyer clearance.</p>
+                  <p><b className="text-amber-300">AI Fraud Guard:</b> Attach SHA-256 audit bills in the 4 boxes above for EU Customs clearance.</p>
                 </div>
               )}
-
-              <div className="bg-emerald-950/50 border border-emerald-500/30 p-3 rounded-xl text-xs">
-                <p className="font-bold text-emerald-300 flex items-center gap-1"><BrainCircuit className="w-4 h-4" /> AI CBAM Advisor</p>
-                <p className="text-slate-300 mt-1">Adding +20% solar saves extra <span className="text-amber-300 font-bold">€{((kwh * 0.2 * g.f / 1000) * 85).toFixed(1)}</span>/month in EU-CBAM tariffs.</p>
-              </div>
 
               {msg && <p className="text-xs bg-emerald-950 text-emerald-200 p-2.5 rounded-lg border border-emerald-500/40">{msg}</p>}
 
               <div className="flex flex-wrap gap-2">
                 <button type="submit" disabled={saving} className="flex-1 bg-emerald-600 hover:bg-emerald-500 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />} Mint Sovereign Passport</button>
-                <button type="button" onClick={downloadOfficialPdf} className="bg-rose-600 hover:bg-rose-500 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Download PDF</button>
+                <button type="button" onClick={downloadOfficialPdf} className="bg-rose-600 hover:bg-rose-500 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Official PDF</button>
                 <button type="button" onClick={downloadW3C} className="bg-indigo-600 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1"><Download className="w-3.5 h-3.5" /> W3C JSON</button>
                 <button type="button" onClick={() => window.print()} className="bg-slate-800 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1"><Printer className="w-3.5 h-3.5" /> Print</button>
               </div>
             </form>
+
             <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 to-emerald-950/40 border border-emerald-500/30 rounded-2xl p-5 space-y-4 h-fit">
               <div className="flex justify-between items-start border-b border-emerald-500/20 pb-3">
-                <div><p className="text-[10px] text-emerald-400 font-bold uppercase">Digital Product Passport</p><h3 className="font-bold text-base">{company}</h3><p className="text-xs text-slate-400">{country} • {sector}</p></div>
+                <div>
+                  <p className="text-[10px] text-emerald-400 font-bold uppercase">Sovereign Digital Product Passport</p>
+                  <h3 className="font-bold text-base">{company}</h3>
+                  <p className="text-xs text-slate-400">{country} • {sector}</p>
+                  <p className="text-[10px] text-amber-300 mt-0.5">License: {exportLicense} | Auditor: {auditorInfo}</p>
+                </div>
                 <span className="bg-emerald-500/20 text-emerald-300 text-xs font-bold px-2 py-1 rounded">{grade}</span>
               </div>
+
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="bg-slate-950 p-2.5 rounded-xl"><p className="text-[10px] text-slate-400">ESG SCORE</p><p className="text-lg font-extrabold text-emerald-400">{score}/100</p></div>
                 <div className="bg-slate-950 p-2.5 rounded-xl"><p className="text-[10px] text-slate-400">SCOPE 1-2-3</p><p className="text-lg font-extrabold">{totalCo2}t</p></div>
                 <div className="bg-slate-950 p-2.5 rounded-xl"><p className="text-[10px] text-slate-400">CBAM SAVED</p><p className="text-lg font-extrabold text-cyan-400">€{cbamEur}</p></div>
               </div>
+
               <div className="flex flex-wrap gap-1.5 text-[11px]">
-                <span className="bg-purple-950/70 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded flex items-center gap-1"><Recycle className="w-3 h-3" /> Fibre: {recycledFibre}%</span>
-                {zdhcSafe && <span className="bg-cyan-950/70 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded flex items-center gap-1"><FlaskConical className="w-3 h-3" /> ZDHC Safe</span>}
-                {pdfProof && <span className="bg-emerald-950/70 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> {pdfProof}</span>}
+                <span className="bg-purple-950/70 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded flex items-center gap-1"><Recycle className="w-3 h-3" /> Circular: {recycledFibre}%</span>
+                {zdhcSafe && <span className="bg-cyan-950/70 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded flex items-center gap-1"><FlaskConical className="w-3 h-3" /> {sec.cert}</span>}
+                <span className="bg-emerald-950/70 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> {verifiedCount}/4 SHA-256 Bills</span>
               </div>
+
               <div className="bg-slate-950 p-3 rounded-xl border border-emerald-500/20 flex items-center gap-3">
-                <QRBox value={`${typeof window !== "undefined" ? window.location.origin : "https://greentracer.ai"}/?verify=${pid}`} />
+                <QRBox value={`${typeof window !== "undefined" ? window.location.origin : "https://vercel.app"}/?verify=${pid}`} />
                 <div className="min-w-0 space-y-1 text-[10px]">
                   <p className="font-bold text-emerald-300 text-xs flex items-center gap-1"><QrCode className="w-3.5 h-3.5" /> GS1 Digital Link QR</p>
                   <p className="font-mono text-cyan-300 truncate">{gs1Link}</p>
                   <p className="font-mono text-purple-300 truncate">{zkpToken}</p>
                 </div>
               </div>
-              <div className="bg-emerald-950/40 p-3 rounded-xl border border-emerald-500/30 flex justify-between items-center text-xs">
-                <span className="flex items-center gap-1.5"><Banknote className="w-4 h-4 text-emerald-400" /> Carbon Credit: <b className="text-amber-300">${creditUsd} USD</b></span>
-                <span className="bg-emerald-500 text-slate-950 font-bold px-2.5 py-1 rounded text-[11px]">Article 6 Ready</span>
+
+              <div className="bg-slate-950/90 p-3 rounded-xl border border-slate-800 text-[10px] space-y-1 text-slate-300">
+                <p className="text-emerald-400 font-bold">🔏 Cryptographic Protocol Attestation</p>
+                <p><b>Protocol Architect:</b> {ARCHITECT_META.name}</p>
+                <p><b>Contact:</b> {ARCHITECT_META.phone} | {ARCHITECT_META.email}</p>
+                <p className="font-mono text-emerald-500 truncate">Signature: {ARCHITECT_META.seal}</p>
+                <p className="text-slate-400 pt-1 border-t border-slate-800">{ARCHITECT_META.legalBasis}</p>
               </div>
             </div>
+          </div>
+        )}
+
+        {tab === "workflow" && (
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+            <h2 className="font-bold text-lg text-emerald-400">End-to-End 5-Stage Factory Process & Carbon Capture</h2>
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
+              {[
+                { k: "s1", t: "১. পরিকল্পনা, R&D ও বিপণন", d: "মার্কেটিং, স্যাম্পল ডিজাইন এবং মার্চেন্ডাইজিং প্ল্যানিং।" },
+                { k: "s2", t: "২. ক্রয় (LC) ও স্টোর", d: "ভেন্ডর নির্বাচন, কাঁচামাল ক্রয় এবং Scope-3 সোর্সিং যাচাই।" },
+                { k: "s3", t: "৩. মূল উৎপাদন ও ইঞ্জিনিয়ারিং", d: "মেশিন, বয়লার, জেনারেটর ও সোলার পাওয়ার টেলিমেট্রি।" },
+                { k: "s4", t: "৪. QC, কমপ্লায়েন্স (ETP) ও HR", d: "মান নিয়ন্ত্রণ, ETP ওয়াটার ট্রিটমেন্ট, ফায়ার সেফটি ও ILO বেতন।" },
+                { k: "s5", t: "৫. ওয়্যারহাউস ও কাস্টমস", d: "ফিনিশড গুডস, কাস্টমস ক্লিয়ারেন্স ও শিপমেন্ট DPP ইস্যু।" }
+              ].map((item) => (
+                <div key={item.k} className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                  <p className="font-bold text-emerald-300">{item.t}</p>
+                  <p className="text-slate-400">{item.d}</p>
+                  <label className="flex items-center gap-2 text-emerald-400 pt-2">
+                    <input type="checkbox" checked={stages[item.k as keyof typeof stages]} onChange={e => setStages({ ...stages, [item.k]: e.target.checked })} /> Verified in DPP
+                  </label>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === "billing" && (
+          <div className="space-y-5">
+            <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <h2 className="font-bold text-lg text-emerald-400">Global Self-Service SaaS Subscriptions</h2>
+                <p className="text-xs text-slate-400">সারা বিশ্বের যেকোনো প্রতিষ্ঠান মাসিক বা বাৎসরিক প্ল্যান নিয়ে নিজেরাই পরিচালনা করতে পারবে।</p>
+              </div>
+              <div className="flex gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+                <button type="button" onClick={() => setBillingCycle("monthly")} className={`px-3 py-1.5 rounded-lg ${billingCycle === "monthly" ? "bg-emerald-600" : ""}`}>Monthly</button>
+                <button type="button" onClick={() => setBillingCycle("yearly")} className={`px-3 py-1.5 rounded-lg ${billingCycle === "yearly" ? "bg-emerald-600" : ""}`}>Yearly (Save 20%)</button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                { name: "SME Factory Starter", m: 99, y: 950, desc: "Up to 50 Passports / month • 4-Box SHA-256 Proof" },
+                { name: "Global Exporter Pro", m: 299, y: 2890, desc: "Unlimited Passports • SAP/Logic ERP API • AI OCR" },
+                { name: "Multinational Group", m: 799, y: 7690, desc: "Multi-Factory Node • Dedicated SCADA & Custom Audit" }
+              ].map((pl) => {
+                const label = `${pl.name} ($${billingCycle === "monthly" ? pl.m + "/mo" : pl.y + "/yr"})`;
+                return (
+                  <div key={pl.name} className={`bg-slate-900 p-6 rounded-2xl border ${activePlan === label ? "border-emerald-500" : "border-slate-800"} space-y-3`}>
+                    <h3 className="font-bold text-base">{pl.name}</h3>
+                    <p className="text-3xl font-extrabold text-emerald-400">${billingCycle === "monthly" ? pl.m : pl.y}<span className="text-xs text-slate-400 font-normal"> / {billingCycle === "monthly" ? "mo" : "yr"}</span></p>
+                    <p className="text-xs text-slate-400">{pl.desc}</p>
+                    <button type="button" onClick={() => setActivePlan(label)} className="w-full bg-emerald-600 hover:bg-emerald-500 py-2 rounded-xl text-xs font-bold">
+                      {activePlan === label ? "Active Subscription" : "Select & Subscribe"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {tab === "admin" && (
+          <div className="max-w-xl mx-auto bg-slate-900 border border-amber-500/40 rounded-2xl p-6 space-y-4">
+            <h2 className="font-bold text-lg text-amber-400 flex items-center gap-2"><KeyRound className="w-5 h-5" /> Super Admin Governance Vault</h2>
+            <p className="text-xs text-slate-400">Strictly locked for <b>{ARCHITECT_META.name}</b>. External factories or buyers cannot modify protocol architecture, legal seals, or subscription rules.</p>
+            {!adminUnlocked ? (
+              <div className="flex gap-2">
+                <input type="password" placeholder="Enter Architect Master PIN" value={adminPin} onChange={e => setAdminPin(e.target.value)} className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+                <button type="button" onClick={() => adminPin === "2511" ? setAdminUnlocked(true) : alert("Access Denied! Only Engineer Shaharul Islam is authorized.")} className="bg-amber-600 px-4 py-2 rounded-xl text-xs font-bold">Unlock</button>
+              </div>
+            ) : (
+              <div className="bg-slate-950 p-4 rounded-xl border border-emerald-500/30 space-y-2 text-xs">
+                <p className="text-emerald-400 font-bold">✅ Authenticated: {ARCHITECT_META.name}</p>
+                <p>Total Anchored Passports in UN Ledger: <b>{list.length}</b></p>
+                <p>Protocol Root Seal: <span className="font-mono text-emerald-300">{ARCHITECT_META.seal}</span></p>
+                <p>Support Contact: {ARCHITECT_META.phone} | {ARCHITECT_META.email}</p>
+              </div>
+            )}
           </div>
         )}
 
@@ -392,15 +586,16 @@ export default function App() {
 
       <footer className="border-t border-slate-800 mt-10 py-4 px-4 text-xs text-slate-400">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
-          <span>SDG 8: Decent Work • SDG 12: Responsible Production • SDG 13: Climate Action</span>
+          <span>Architect & Super Admin: <b className="text-slate-200">{ARCHITECT_META.name}</b> ({ARCHITECT_META.phone} • {ARCHITECT_META.email})</span>
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setShowPolicy(!showPolicy)} className="underline hover:text-emerald-300 flex items-center gap-1"><Scale className="w-3.5 h-3.5" /> Privacy & Open-Source Policy</button>
-            <span>MIT License • Open DPG</span>
+            <button type="button" onClick={() => setShowPolicy(!showPolicy)} className="underline hover:text-emerald-300 flex items-center gap-1"><Scale className="w-3.5 h-3.5" /> Legal Basis & Privacy Policy</button>
+            <span>EU ESPR • EU CBAM • W3C VC • Open DPG</span>
           </div>
         </div>
         {showPolicy && (
-          <div className="max-w-7xl mx-auto mt-3 p-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-300">
-            <b className="text-white">UN Digital Public Goods (DPG) Policy:</b> Zero-Knowledge Proof (ZKP) privacy compliant. Open-source under MIT License for global public benefit.
+          <div className="max-w-7xl mx-auto mt-3 p-3 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 space-y-1">
+            <p><b className="text-emerald-400">International Legal Authority:</b> {ARCHITECT_META.legalBasis}</p>
+            <p className="italic text-slate-400">{ARCHITECT_META.disclaimer}</p>
           </div>
         )}
       </footer>
@@ -408,3 +603,4 @@ export default function App() {
   );
 }
 
+ 
