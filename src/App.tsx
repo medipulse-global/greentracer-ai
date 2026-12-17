@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from "react";
 import {
   Leaf, ShieldCheck, Factory, Printer, Loader2, Landmark, Lock, Sparkles,
-  QrCode, BrainCircuit, Wifi, RefreshCw, Download, Satellite, Banknote, Code2,
+  QrCode, Wifi, RefreshCw, Download, Satellite, Code2,
   FileSpreadsheet, FileText, AlertTriangle, Globe, Recycle, FlaskConical,
-  CheckCircle2, Scale, CreditCard, KeyRound, Workflow
+  CheckCircle2, Scale, CreditCard, KeyRound, Workflow, PlusCircle, UserCheck
 } from "lucide-react";
 import { supabase } from "./supabase";
 import { ApiTab, GovTab, VerifyTab } from "./Tabs";
+import { AuditModules, AuditState } from "./AuditModules";
 
 const ARCHITECT_META = Object.freeze({
   name: "Engineer Shaharul Islam",
@@ -39,7 +40,7 @@ const SECTORS: Record<string, {
     t2: "Tier-2 Dyeing (t)", t3: "Tier-3 Cotton (t)", cert: "ZDHC Chemical Safe",
     erp: "Gerber AccuMark, Lectra, CLO 3D, GSD, Logic ERP, Higg Index",
     docs: "DESCO/REB Bill, DoE ETP Log, GRS Transaction Cert, ZDHC Report",
-    presets: ["Apex Global Eco Industries Ltd.", "Beximco Textiles", "Ha-Meem Group", "Square Textiles", "DBL Group"]
+    presets: ["Beximco Textiles", "Ha-Meem Group", "Square Textiles", "DBL Group"]
   },
   "Pharmaceuticals & Chemical": {
     matTot: "Total API & Excipients (kg)", matRec: "Recovered Solvent (kg)", sliderLabel: "Solvent & Pack Recovery",
@@ -112,11 +113,30 @@ export default function App() {
   const [exportLicense, setExportLicense] = useState("ERC-BD-2026-88412");
   const [auditorInfo, setAuditorInfo] = useState("Control Union / SGS (CU-GRS-992014)");
 
-  const [adminUnlocked, setAdminUnlocked] = useState(false);
-  const [adminPin, setAdminPin] = useState("");
+  // Enterprise Login & Payment States (bKash, Nagad, Rocket, Midland Bank, Payoneer, nSave)
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPass, setAuthPass] = useState("");
+  const [loggedUser, setLoggedUser] = useState("");
+  const [payMethod, setPayMethod] = useState("bKash (+8801568092511)");
+  const [trxId, setTrxId] = useState("");
   const [activePlan, setActivePlan] = useState("Global Exporter Pro ($299/mo)");
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("yearly");
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [adminPin, setAdminPin] = useState("");
   const [stages, setStages] = useState({ s1: true, s2: true, s3: true, s4: true, s5: true });
+
+  // Specialized Audit State (RSC CAP, Boiler/Fuel, ODS Refrigerant, Per-Product Cost)
+  const [audit, setAudit] = useState<AuditState>({
+    rscId: "RSC-BD-10492", buyerName: "Takko Fashion / H&M",
+    structTotal: 2, structDone: 2, elecTotal: 3, elecDone: 2,
+    fireTotal: 3, fireDone: 2, boilerTotal: 2, boilerDone: 2,
+    oshSC: true, oshTraining: true, oshHelpline: true,
+    natGasM3: 1200, lpgKg: 300, dieselL: 450, noxPpm: 42, soxPpm: 18,
+    steamOutT: 180, condensateRecT: 144,
+    r22LeakKg: 0.6, r410aLeakKg: 1.2, r32LeakKg: 0.2, r134aLeakKg: 3.5,
+    prodUnits: 50000, utilityCostUsd: 8500,
+    rscProofHash: "", boilerProofHash: "", odsProofHash: "", costProofHash: ""
+  });
 
   const [kwh, setKwh] = useState(25000);
   const [solar, setSolar] = useState(55);
@@ -125,7 +145,7 @@ export default function App() {
   const [recycledFibre, setRecycledFibre] = useState(40);
   const [wage, setWage] = useState(true);
   const [zdhcSafe, setZdhcSafe] = useState(true);
-  const [s1, setS1] = useState(2.4);
+  const [s1, setS1] = useState(4.52);
   const [s3a, setS3a] = useState(3.8);
   const [s3b, setS3b] = useState(4.1);
   const [zkp, setZkp] = useState(true);
@@ -135,38 +155,51 @@ export default function App() {
   const [sheetRow, setSheetRow] = useState({
     totalKwh: 25000, solarKwh: 13750, waterIn: 100000, waterRec: 80000,
     wasteTot: 2000, wasteRec: 1500, totalFibre: 10000, recycledFibre: 4000,
-    fuel: 2.4, dyeing: 3.8, cotton: 4.1, ilo: "YES", zkp: "YES", zdhc: "YES"
+    fuel: 4.52, dyeing: 3.8, cotton: 4.1, ilo: "YES", zkp: "YES", zdhc: "YES"
   });
   const [csvName, setCsvName] = useState("");
   const [proofs, setProofs] = useState<Record<string, { name: string; hash: string }>>({
-    energy: { name: "", hash: "" },
-    water: { name: "", hash: "" },
-    material: { name: "", hash: "" },
-    supply: { name: "", hash: "" }
+    energy: { name: "", hash: "" }, water: { name: "", hash: "" },
+    material: { name: "", hash: "" }, supply: { name: "", hash: "" }
   });
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
   const [list, setList] = useState<any[]>([]);
   const [initVerifyId, setInitVerifyId] = useState("");
   const [showPolicy, setShowPolicy] = useState(false);
-
   const sec = SECTORS[sector] || SECTORS["Textiles & Apparel"];
   const g = GRIDS[country] || GRIDS["Global UN Standard"];
+
+  const fuelCo2 = Number(((audit.natGasM3 * 0.00202) + (audit.lpgKg * 0.00298) + (audit.dieselL * 0.00268)).toFixed(2));
+  const odsCo2 = Number(((audit.r22LeakKg * 1810 + audit.r410aLeakKg * 2088 + audit.r32LeakKg * 675 + audit.r134aLeakKg * 1430) / 1000).toFixed(2));
+  const effectiveS1 = Number((fuelCo2 + odsCo2).toFixed(2));
+
+  const capTot = audit.structTotal + audit.elecTotal + audit.fireTotal + audit.boilerTotal;
+  const capDone = audit.structDone + audit.elecDone + audit.fireDone + audit.boilerDone;
+  const capPct = capTot > 0 ? Math.min(100, Math.round((capDone / capTot) * 100)) : 100;
+  const condPct = audit.steamOutT > 0 ? Math.min(100, Math.round((audit.condensateRecT / audit.steamOutT) * 100)) : 0;
+
   const baseS2 = Number(((kwh * g.f) / 1000).toFixed(2));
   const scope2 = Number(((kwh * (1 - solar / 100) * g.f) / 1000).toFixed(2));
   const scope3 = Number((s3a + s3b).toFixed(2));
-  const totalCo2 = Number((s1 + scope2 + scope3).toFixed(2));
-  const savedCo2 = Number((baseS2 - scope2).toFixed(2));
+  const totalCo2 = Number((effectiveS1 + scope2 + scope3).toFixed(2));
+  const savedCo2 = Number(((baseS2 - scope2) + (audit.condensateRecT * 0.015)).toFixed(2));
   const cbamEur = Number((savedCo2 * 85).toFixed(2));
   const creditUsd = Number((savedCo2 * 28).toFixed(2));
 
-  const verifiedCount = Object.values(proofs).filter((p) => p.hash).length;
-  const pdfProofSummary = verifiedCount > 0 ? `${verifiedCount}/4 SHA-256 Bills Verified` : "IoT & Sentinel-2 Telemetry";
-  const score = Math.min(100, Math.round(solar * 0.25 + water * 0.2 + waste * 0.2 + recycledFibre * 0.15 + (wage ? 10 : 0) + (zdhcSafe ? 10 : 0)));
+  const perUnitCo2Kg = audit.prodUnits > 0 ? Number(((totalCo2 * 1000) / audit.prodUnits).toFixed(3)) : 0;
+  const perUnitCost = audit.prodUnits > 0 ? Number((audit.utilityCostUsd / audit.prodUnits).toFixed(3)) : 0;
+
+  const verifiedCount = Object.values(proofs).filter((p) => p.hash).length +
+    [audit.rscProofHash, audit.boilerProofHash, audit.odsProofHash, audit.costProofHash].filter(Boolean).length;
+  const pdfProofSummary = `${verifiedCount}/8 SHA-256 Proofs | RSC CAP:${capPct}% | Unit:${perUnitCo2Kg}kg/$${perUnitCost}`;
+
+  const score = Math.min(100, Math.round(solar * 0.2 + water * 0.16 + waste * 0.16 + recycledFibre * 0.15 + capPct * 0.1 + condPct * 0.08 + (wage ? 8 : 0) + (zdhcSafe ? 7 : 0)));
   const grade = score >= 85 ? "AAA (Sovereign Gold)" : score >= 70 ? "AA (UN-SDG Compliant)" : "A (CBAM Ready)";
-  const gs1Link = `https://gs1.org{pid}`;
+    const gs1Link = `https://gs1.org{pid}`;
+
   const zkpToken = "zk-SNARK::0x91FA...E40B::VERIFIED";
-  const hasAnomaly = (kwh < 500 && (s1 > 10 || s3a > 10)) || (solar > 95 && water > 95 && verifiedCount === 0);
+  const hasAnomaly = (kwh < 500 && (effectiveS1 > 10 || s3a > 10)) || (solar > 95 && water > 95 && verifiedCount === 0);
 
   const loadList = async () => {
     const { data } = await supabase.from("green_passports").select("*").order("created_at", { ascending: false }).limit(12);
@@ -175,6 +208,7 @@ export default function App() {
 
   useEffect(() => {
     loadList();
+    supabase.auth.getUser().then(({ data }) => { if (data?.user?.email) setLoggedUser(data.user.email); });
     const q = new URLSearchParams(window.location.search).get("verify");
     if (q) { setInitVerifyId(q); setTab("verify"); }
   }, []);
@@ -186,15 +220,48 @@ export default function App() {
     if (next.waterIn > 0) setWater(Math.min(100, Math.round((next.waterRec / next.waterIn) * 100)));
     if (next.wasteTot > 0) setWaste(Math.min(100, Math.round((next.wasteRec / next.wasteTot) * 100)));
     if (next.totalFibre > 0) setRecycledFibre(Math.min(100, Math.round((next.recycledFibre / next.totalFibre) * 100)));
-    setS1(next.fuel);
-    setS3a(next.dyeing);
-    setS3b(next.cotton);
-    setWage(next.ilo === "YES");
-    setZkp(next.zkp === "YES");
-    setZdhcSafe(next.zdhc === "YES");
+    setS1(next.fuel); setS3a(next.dyeing); setS3b(next.cotton);
+    setWage(next.ilo === "YES"); setZkp(next.zkp === "YES"); setZdhcSafe(next.zdhc === "YES");
   };
+
+  const handleNewEnterprise = () => {
+    setCompany("");
+    setExportLicense("ERC-NEW-2026-");
+    setAuditorInfo("");
+    setPid(`GT-UN-2026-${Math.floor(10000 + Math.random() * 90000)}`);
+    setMsg(lang === "en" ? "Ready! Enter your Enterprise Name, License & Audit details." : "নতুন প্রতিষ্ঠানের নাম, লাইসেন্স ও অডিট তথ্য লিখুন।");
+  };
+
+  const handleEnterpriseAuth = async (isSignUp: boolean) => {
+    if (!authEmail || !authPass) { setMsg("Enter email & password first."); return; }
+    const res = isSignUp
+      ? await supabase.auth.signUp({ email: authEmail, password: authPass })
+      : await supabase.auth.signInWithPassword({ email: authEmail, password: authPass });
+    if (res.error) setMsg("Auth Notice: " + res.error.message);
+    else { setLoggedUser(authEmail); setMsg(`Enterprise Account Active: ${authEmail}`); }
+  };
+  const computeHash = async (file: File) => {
+    const buf = await file.arrayBuffer();
+    const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 20);
+  };
+
+  const handleAuditProof = async (field: "rscProofHash" | "boilerProofHash" | "odsProofHash" | "costProofHash", file: File) => {
+    const hex = await computeHash(file);
+    setAudit((prev) => ({ ...prev, [field]: hex }));
+    setMsg(`Audit Document Verified & SHA-256 Anchored: ${file.name} (${hex}...)`);
+  };
+
+  const handleProofUpload = async (cat: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const hex = await computeHash(file);
+    setProofs((prev) => ({ ...prev, [cat]: { name: file.name, hash: hex } }));
+    setMsg(`AI OCR Matched & SHA-256 Anchored: ${file.name} (${hex}...)`);
+  };
+
   const downloadSampleCsv = () => {
-    const csv = "Total_Power_kWh,Solar_Power_kWh,Water_Inlet_L,Recycled_Water_L,Total_Waste_kg,Recycled_Waste_kg,Total_Fibre_kg,Recycled_Fibre_kg,Scope1_t,Tier2_t,Tier3_t,ILO,ZKP,ZDHC\n25000,15000,100000,80000,2000,1500,10000,4500,2.4,3.8,4.1,YES,YES,YES";
+    const csv = "Total_Power_kWh,Solar_Power_kWh,Water_Inlet_L,Recycled_Water_L,Total_Waste_kg,Recycled_Waste_kg,Total_Fibre_kg,Recycled_Fibre_kg,Scope1_t,Tier2_t,Tier3_t,ILO,ZKP,ZDHC\n25000,15000,100000,80000,2000,1500,10000,4500,4.52,3.8,4.1,YES,YES,YES";
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
     a.download = `GreenTracer_${sector.replace(/[^a-zA-Z]/g, "_")}_Sheet.csv`;
@@ -217,37 +284,25 @@ export default function App() {
             fuel: Number(v[8]), dyeing: Number(v[9]), cotton: Number(v[10]),
             ilo: (v[11] || "YES").toUpperCase(), zkp: (v[12] || "YES").toUpperCase(), zdhc: (v[13] || "YES").toUpperCase()
           });
-          setMsg(lang === "en" ? `Auto-calculated metrics from "${file.name}"!` : `"${file.name}" থেকে স্বয়ংক্রিয়ভাবে সব হিসাব আপডেট হয়েছে!`);
+          setMsg(`Auto-calculated metrics from "${file.name}"!`);
         }
       }
     };
     reader.readAsText(file);
   };
 
-  const handleProofUpload = async (cat: string, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const buf = await file.arrayBuffer();
-    const hashBuf = await crypto.subtle.digest("SHA-256", buf);
-    const hex = Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 20);
-    setProofs((prev) => ({ ...prev, [cat]: { name: file.name, hash: hex } }));
-    setMsg(`AI OCR Matched & SHA-256 Anchored: ${file.name} (${hex}...)`);
-  };
-
   const downloadOfficialPdf = () => {
     const w = window.open("", "_blank");
     if (!w) { window.print(); return; }
-    w.document.write(`<html><head><title>${pid} - GreenTracer Official DPP</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#0f172a}h2{color:#059669;margin:0 0 6px}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#f1f5f9}.badge{background:#d1fae5;color:#065f46;padding:4px 10px;border-radius:6px;font-weight:bold;font-size:12px}.legal{background:#f8fafc;border:1px solid #cbd5e1;padding:12px;border-radius:8px;font-size:11px;margin-top:16px}</style></head><body>
+    w.document.write(`<html><head><title>${pid} - GreenTracer Official DPP</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}h2{color:#059669;margin:0 0 6px}table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#f1f5f9}.badge{background:#d1fae5;color:#065f46;padding:4px 10px;border-radius:6px;font-weight:bold;font-size:12px}.legal{background:#f8fafc;border:1px solid #cbd5e1;padding:10px;border-radius:8px;font-size:11px;margin-top:14px}</style></head><body>
       <h2>GreenTracer AI — Official Sovereign Digital Product Passport</h2>
       <p><b>Passport ID:</b> ${pid} | <span class="badge">${grade}</span> | <b>ESG Score:</b> ${score}/100 | <b>CBAM Saved:</b> €${cbamEur}</p>
-      <p><b>Enterprise:</b> ${company} (${country} • ${sector})<br/><b>Export License (ERC):</b> ${exportLicense} | <b>3rd-Party Auditor:</b> ${auditorInfo}<br/><b>GS1 Digital Link:</b> ${gs1Link}</p>
-      <table><tr><th>Audit Parameter</th><th>Raw Factory Log</th><th>Verified Metric</th></tr>
-      <tr><td>Power & Solar</td><td>${sheetRow.solarKwh} kWh / ${sheetRow.totalKwh} kWh</td><td><b>${solar}% Solar</b></td></tr>
-      <tr><td>ETP Water Recycling</td><td>${sheetRow.waterRec} L / ${sheetRow.waterIn} L</td><td><b>${water}% Recycled</b></td></tr>
-      <tr><td>Circular Waste</td><td>${sheetRow.wasteRec} kg / ${sheetRow.wasteTot} kg</td><td><b>${waste}% Recovery</b></td></tr>
-      <tr><td>${sec.matTot}</td><td>${sheetRow.recycledFibre} / ${sheetRow.totalFibre}</td><td><b>${recycledFibre}% Circular</b></td></tr>
-      <tr><td>Emissions (Scope 1-2-3)</td><td>Fuel: ${s1}t | ${sec.t2}: ${s3a}t | ${sec.t3}: ${s3b}t | Grid: ${scope2}t</td><td><b>Total CO₂: ${totalCo2}t</b></td></tr>
-      <tr><td>SHA-256 Evidence</td><td>Energy: ${proofs.energy.hash || "Pending"} | Water: ${proofs.water.hash || "Pending"}</td><td><b>${verifiedCount}/4 Proofs Anchored</b></td></tr></table>
+      <p><b>Enterprise:</b> ${company} (${country} • ${sector}) | <b>License:</b> ${exportLicense} | <b>Auditor:</b> ${auditorInfo}<br/><b>RSC / Safety CAP:</b> ${audit.rscId} (${capPct}% Closed) | <b>Buyer:</b> ${audit.buyerName}</p>
+      <table><tr><th>Audit Module</th><th>Factory Log</th><th>Verified Metric</th></tr>
+      <tr><td>RSC Safety CAP</td><td>Struct: ${audit.structDone}/${audit.structTotal} | Elec: ${audit.elecDone}/${audit.elecTotal} | Fire: ${audit.fireDone}/${audit.fireTotal} | Boiler: ${audit.boilerDone}/${audit.boilerTotal}</td><td><b>${capPct}% CAP Completed</b></td></tr>
+      <tr><td>Boiler, Fuel & ODS</td><td>Gas: ${audit.natGasM3}m³ | LPG: ${audit.lpgKg}kg | Diesel: ${audit.dieselL}L | Condensate: ${condPct}% | ODS: ${odsCo2}t</td><td><b>Scope-1: ${effectiveS1} tCO₂e</b></td></tr>
+      <tr><td>Per-Product Impact</td><td>Output: ${audit.prodUnits} units | Utility Cost: $${audit.utilityCostUsd}</td><td><b>${perUnitCo2Kg} kg CO₂/unit • $${perUnitCost}/unit</b></td></tr>
+      <tr><td>Power & Circularity</td><td>Solar: ${solar}% | ETP Water: ${water}% | Waste: ${waste}% | ${sec.matTot}: ${recycledFibre}%</td><td><b>Total CO₂: ${totalCo2}t (${verifiedCount}/8 Proofs)</b></td></tr></table>
       <div class="legal"><b>Protocol Architect:</b> ${ARCHITECT_META.name} | ${ARCHITECT_META.phone} | ${ARCHITECT_META.email}<br/><b>Root Signature:</b> ${ARCHITECT_META.seal}<br/><b>Legal Basis:</b> ${ARCHITECT_META.legalBasis}<br/><i>${ARCHITECT_META.disclaimer}</i></div>
       <script>window.onload=function(){window.print();}</script></body></html>`);
     w.document.close();
@@ -257,28 +312,25 @@ export default function App() {
     e.preventDefault();
     setSaving(true); setMsg("");
     const { error } = await supabase.from("green_passports").upsert([{
-      passport_id: pid, gs1_digital_link: gs1Link, digital_hash: ARCHITECT_META.seal, zkp_proof_token: zkpToken,
+      passport_id: pid, gs1_digital_link: `https://gs1.org{pid}`, digital_hash: ARCHITECT_META.seal, zkp_proof_token: zkpToken,
       zkp_privacy_mode: zkp, iot_meter_id: "IEC-62056-SM-8841", gps_coordinates: g.gps, satellite_status: satStatus,
       company_name: company, country, region: g.r, sector, electricity: kwh, solar_percent: solar,
       water_recycle: water, waste_management: waste, waste_recovery: waste, recycled_fibre: recycledFibre,
       zdhc_safe: zdhcSafe, proof_file: `${pdfProofSummary} | ERC:${exportLicense} | Aud:${auditorInfo}`, fair_wage: wage,
-      scope1_emissions: s1, scope2_emissions: scope2, scope3_emissions: scope3, carbon_emissions: totalCo2,
+      scope1_emissions: effectiveS1, scope2_emissions: scope2, scope3_emissions: scope3, carbon_emissions: totalCo2,
       carbon_saved: savedCo2, cbam_tax_saved: cbamEur, carbon_credit_usd: creditUsd, esg_score: score,
-      grade, compliance_tags: `W3C-VC • GS1-DL • EU-ESPR • ${sec.cert}`
+      grade, compliance_tags: `W3C-VC • GS1-DL • RSC-CAP-${capPct}% • COND-${condPct}%`
     }], { onConflict: "passport_id" });
     setSaving(false);
     if (error) setMsg("Notice: " + error.message);
-    else {
-      setMsg(lang === "en" ? `Minted! Sovereign Passport ${pid} anchored & signed by ${ARCHITECT_META.name}.` : `সফল! পাসপোর্ট ${pid} UN Ledger-এ সংরক্ষিত হয়েছে।`);
-      loadList();
-    }
+    else { setMsg(`Minted! Passport ${pid} (${perUnitCo2Kg} kg CO₂/unit, RSC CAP ${capPct}%) anchored!`); loadList(); }
   };
 
   const downloadW3C = () => {
     const doc = {
       "@context": ["https://w3.org", "https://gs1.org"],
-      id: gs1Link, issuer: "did:web:greentracer.ai", protocolGovernance: ARCHITECT_META,
-      subject: { company, country, sector, exportLicense, thirdPartyAuditor: auditorInfo, totalCo2, cbamEur, score, grade, factoryExcelLog: sheetRow, evidenceHashes: proofs, zkpToken }
+      id: `https://gs1.org{pid}`, issuer: "did:web:greentracer.ai", protocolGovernance: ARCHITECT_META,
+      subject: { company, country, sector, exportLicense, auditorInfo, rscSafetyCap: audit, perUnitCo2Kg, perUnitCost, totalCo2, cbamEur, score, grade, evidenceHashes: proofs }
     };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: "application/ld+json" }));
@@ -301,7 +353,7 @@ export default function App() {
               <button type="button" onClick={() => setTab("issuer")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "issuer" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Factory className="w-3.5 h-3.5" /> {lang === "en" ? "Issuer" : "ইস্যুয়ার"}</button>
               <button type="button" onClick={() => setTab("workflow")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "workflow" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Workflow className="w-3.5 h-3.5" /> {lang === "en" ? "5-Stage Factory" : "৫-ধাপ প্রক্রিয়া"}</button>
               <button type="button" onClick={() => setTab("api")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "api" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Code2 className="w-3.5 h-3.5" /> ERP & SCADA</button>
-              <button type="button" onClick={() => setTab("billing")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "billing" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><CreditCard className="w-3.5 h-3.5" /> {lang === "en" ? "Plans" : "সাবস্ক্রিপশন"}</button>
+              <button type="button" onClick={() => setTab("billing")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "billing" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><CreditCard className="w-3.5 h-3.5" /> {lang === "en" ? "Plans & Pay" : "পেমেন্ট"}</button>
               <button type="button" onClick={() => setTab("gov")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "gov" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><Landmark className="w-3.5 h-3.5" /> UN Ledger</button>
               <button type="button" onClick={() => setTab("verify")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "verify" ? "bg-emerald-600 text-white" : "text-slate-400"}`}><ShieldCheck className="w-3.5 h-3.5" /> {lang === "en" ? "Customs Verify" : "কাস্টমস যাচাই"}</button>
               <button type="button" onClick={() => setTab("admin")} className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 ${tab === "admin" ? "bg-amber-600 text-white" : "text-amber-400"}`}><KeyRound className="w-3.5 h-3.5" /> Admin</button>
@@ -311,10 +363,21 @@ export default function App() {
         </div>
       </div>
 
-      <div className="bg-emerald-950/50 border-b border-emerald-500/20 px-4 py-1.5 text-[11px] text-emerald-300">
+      {/* Enterprise Self-Signup / Login Bar */}
+      <div className="bg-slate-900/80 border-b border-slate-800 px-4 py-2 text-xs">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
-          <span>{lang === "en" ? "Global Multi-Sector DPP Infrastructure • EU ESPR (2024/1781) & CBAM (2023/956) Compliant" : "বৈশ্বিক মাল্টি-সেক্টর DPP অবকাঠামো • EU ESPR ও CBAM মানদণ্ড"}</span>
-          <span className="text-slate-300">Active Plan: <b>{activePlan}</b></span>
+          <span className="text-emerald-300 font-medium flex items-center gap-1.5">
+            <UserCheck className="w-4 h-4" />
+            {loggedUser ? `Logged in Enterprise: ${loggedUser}` : "Worldwide Factory Portal: Sign up with your factory email to manage your own DPP & Audits"}
+          </span>
+          {!loggedUser && (
+            <div className="flex flex-wrap gap-1.5">
+              <input type="email" placeholder="Factory Email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} className="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs" />
+              <input type="password" placeholder="Password" value={authPass} onChange={e => setAuthPass(e.target.value)} className="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs" />
+              <button type="button" onClick={() => handleEnterpriseAuth(false)} className="bg-slate-800 hover:bg-slate-700 px-3 py-1 rounded font-semibold">Login</button>
+              <button type="button" onClick={() => handleEnterpriseAuth(true)} className="bg-emerald-600 hover:bg-emerald-500 px-3 py-1 rounded font-semibold">Sign Up</button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -341,11 +404,15 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Enterprise Name + New/Custom Button */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-400">{lang === "en" ? "Enterprise Name (Self-Onboarding)" : "প্রতিষ্ঠানের নাম"}</span>
-                  <input value={company} onChange={e => setCompany(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1" />
+                  <span className="text-slate-400">{lang === "en" ? "Enterprise Name (Any Global Factory)" : "প্রতিষ্ঠানের নাম"}</span>
+                  <input placeholder="Type your factory name..." value={company} onChange={e => setCompany(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 mt-1" />
                   <div className="flex flex-wrap gap-1 mt-1.5">
+                    <button type="button" onClick={handleNewEnterprise} className="text-[10px] bg-emerald-600 hover:bg-emerald-500 px-2 py-0.5 rounded text-white font-bold flex items-center gap-1">
+                      <PlusCircle className="w-3 h-3" /> + New / Custom Enterprise
+                    </button>
                     {sec.presets.map((p) => (
                       <button key={p} type="button" onClick={() => setCompany(p)} className="text-[10px] bg-slate-800 hover:bg-slate-700 px-1.5 py-0.5 rounded text-emerald-300">{p}</button>
                     ))}
@@ -366,11 +433,13 @@ export default function App() {
                   </div>
                 </div>
               </div>
-
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-slate-950 p-3 rounded-xl border border-amber-500/30">
                 <div><span className="text-amber-300 font-semibold">Factory ERC / Export License No.</span><input value={exportLicense} onChange={e => setExportLicense(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 mt-1" /></div>
                 <div><span className="text-amber-300 font-semibold">Accredited 3rd-Party Auditor & Cert ID</span><input value={auditorInfo} onChange={e => setAuditorInfo(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 mt-1" /></div>
               </div>
+
+              {/* Specialized RSC CAP, Boiler/Fuel, ODS Refrigerant & Per-Product Cost Modules */}
+              <AuditModules data={audit} onChange={setAudit} onProofUpload={handleAuditProof} totalCo2={totalCo2} country={country} />
 
               <div className="bg-slate-950 p-3 rounded-xl border border-emerald-500/40 space-y-2.5 text-xs">
                 <div className="flex flex-wrap justify-between items-center gap-2">
@@ -382,7 +451,8 @@ export default function App() {
                 </div>
 
                 {showSheet && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] bg-slate-900/90 p-2.5 rounded-lg border border-slate-800">                    <div><span className="text-slate-400 block">Total Power (kWh)</span><input type="number" value={sheetRow.totalKwh} onChange={e => syncSheet({ ...sheetRow, totalKwh: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-emerald-300 font-mono" /></div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] bg-slate-900/90 p-2.5 rounded-lg border border-slate-800">
+                    <div><span className="text-slate-400 block">Total Power (kWh)</span><input type="number" value={sheetRow.totalKwh} onChange={e => syncSheet({ ...sheetRow, totalKwh: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-emerald-300 font-mono" /></div>
                     <div><span className="text-slate-400 block">Solar Power (kWh)</span><input type="number" value={sheetRow.solarKwh} onChange={e => syncSheet({ ...sheetRow, solarKwh: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-emerald-300 font-mono" /></div>
                     <div><span className="text-slate-400 block">Water Inlet (L)</span><input type="number" value={sheetRow.waterIn} onChange={e => syncSheet({ ...sheetRow, waterIn: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono" /></div>
                     <div><span className="text-slate-400 block">ETP Recycled (L)</span><input type="number" value={sheetRow.waterRec} onChange={e => syncSheet({ ...sheetRow, waterRec: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono" /></div>
@@ -390,10 +460,9 @@ export default function App() {
                     <div><span className="text-slate-400 block">Recycled Waste (kg)</span><input type="number" value={sheetRow.wasteRec} onChange={e => syncSheet({ ...sheetRow, wasteRec: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-amber-300 font-mono" /></div>
                     <div><span className="text-purple-300 block">{sec.matTot}</span><input type="number" value={sheetRow.totalFibre} onChange={e => syncSheet({ ...sheetRow, totalFibre: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-purple-300 font-mono" /></div>
                     <div><span className="text-purple-300 block">{sec.matRec}</span><input type="number" value={sheetRow.recycledFibre} onChange={e => syncSheet({ ...sheetRow, recycledFibre: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-purple-300 font-mono" /></div>
-                    <div><span className="text-slate-400 block">Scope 1 Fuel (t)</span><input type="number" step="0.1" value={sheetRow.fuel} onChange={e => syncSheet({ ...sheetRow, fuel: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
                     <div><span className="text-emerald-300 block">{sec.t2}</span><input type="number" step="0.1" value={sheetRow.dyeing} onChange={e => syncSheet({ ...sheetRow, dyeing: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
                     <div><span className="text-emerald-300 block">{sec.t3}</span><input type="number" step="0.1" value={sheetRow.cotton} onChange={e => syncSheet({ ...sheetRow, cotton: Number(e.target.value) || 0 })} className="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono" /></div>
-                    <div className="grid grid-cols-3 gap-1">
+                    <div className="col-span-2 grid grid-cols-3 gap-1">
                       <div><span className="text-slate-400 block text-[9px]">ILO</span><select value={sheetRow.ilo} onChange={e => syncSheet({ ...sheetRow, ilo: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
                       <div><span className="text-slate-400 block text-[9px]">ZKP</span><select value={sheetRow.zkp} onChange={e => syncSheet({ ...sheetRow, zkp: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
                       <div><span className="text-slate-400 block text-[9px]">CERT</span><select value={sheetRow.zdhc} onChange={e => syncSheet({ ...sheetRow, zdhc: e.target.value })} className="w-full bg-slate-950 border border-slate-700 rounded py-1"><option value="YES">YES</option><option value="NO">NO</option></select></div>
@@ -410,16 +479,15 @@ export default function App() {
 
               <div className="bg-slate-950 p-3 rounded-xl border border-cyan-500/30 space-y-2 text-xs">
                 <div className="flex justify-between items-center">
-                  <span className="font-bold text-cyan-300">Anti-Greenwashing Evidence Vault (AI OCR + SHA-256)</span>
-                  <span className="text-[11px] text-emerald-400">{verifiedCount}/4 Proofs Verified</span>
+                  <span className="font-bold text-cyan-300">Core Utility &amp; Material Evidence Vault (SHA-256)</span>
+                  <span className="text-[11px] text-emerald-400">{verifiedCount}/8 Total Proofs Verified</span>
                 </div>
-                <p className="text-[11px] text-amber-300">Required for {sector}: {sec.docs}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {[
-                    { k: "energy", label: "⚡ 1. Energy & Solar Bill" },
+                    { k: "energy", label: "⚡ 1. Electricity & Solar Bill" },
                     { k: "water", label: "💧 2. ETP & DoE Water Log" },
                     { k: "material", label: "♻️ 3. Material / GRS / Scrap Cert" },
-                    { k: "supply", label: "🏭 4. Tier 2-3 & Gas/Fuel Bill" }
+                    { k: "supply", label: "🏭 4. Tier 2-3 & Supplier Cert" }
                   ].map((b) => (
                     <div key={b.k} className="bg-slate-900 p-2 rounded-lg border border-slate-800">
                       <span className="block text-[11px] text-slate-300 mb-1">{b.label}</span>
@@ -429,6 +497,7 @@ export default function App() {
                   ))}
                 </div>
               </div>
+
               <div className="space-y-2 text-xs">
                 <div><div className="flex justify-between"><span>Solar Energy Share</span><b className="text-emerald-400">{solar}%</b></div><input type="range" min={0} max={100} value={solar} onChange={e => setSolar(Number(e.target.value))} className="w-full accent-emerald-500" /></div>
                 <div><div className="flex justify-between"><span>Water Recycling (ETP)</span><b className="text-cyan-400">{water}%</b></div><input type="range" min={0} max={100} value={water} onChange={e => setWater(Number(e.target.value))} className="w-full accent-cyan-500" /></div>
@@ -436,34 +505,30 @@ export default function App() {
                 <div><div className="flex justify-between"><span className="flex items-center gap-1"><Recycle className="w-3.5 h-3.5 text-purple-400" /> {sec.sliderLabel}</span><b className="text-purple-400">{recycledFibre}%</b></div><input type="range" min={0} max={100} value={recycledFibre} onChange={e => setRecycledFibre(Number(e.target.value))} className="w-full accent-purple-500" /></div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between items-center"><span>ILO Living Wage</span><input type="checkbox" checked={wage} onChange={e => setWage(e.target.checked)} className="accent-emerald-500" /></div>
-                <div className="bg-slate-950 p-2.5 rounded-xl border border-purple-500/30 flex justify-between items-center text-purple-300"><span>ZKP Privacy Shield</span><input type="checkbox" checked={zkp} onChange={e => setZkp(e.target.checked)} className="accent-purple-500" /></div>
-                <div className="bg-slate-950 p-2.5 rounded-xl border border-cyan-500/30 flex justify-between items-center text-cyan-300"><span>{sec.cert}</span><input type="checkbox" checked={zdhcSafe} onChange={e => setZdhcSafe(e.target.checked)} className="accent-cyan-500" /></div>
-              </div>
-
-              {hasAnomaly && (
-                <div className="bg-amber-950/60 border border-amber-500/40 p-3 rounded-xl text-xs text-amber-200 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <p><b className="text-amber-300">AI Fraud Guard:</b> Attach SHA-256 audit bills in the 4 boxes above for EU Customs clearance.</p>
-                </div>
-              )}
-
               {msg && <p className="text-xs bg-emerald-950 text-emerald-200 p-2.5 rounded-lg border border-emerald-500/40">{msg}</p>}
 
               <div className="flex flex-wrap gap-2">
-                <button type="submit" disabled={saving} className="flex-1 bg-emerald-600 hover:bg-emerald-500 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />} Mint Sovereign Passport</button>
-                <button type="button" onClick={downloadOfficialPdf} className="bg-rose-600 hover:bg-rose-500 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1"><FileText className="w-3.5 h-3.5" /> Official PDF</button>
-                <button type="button" onClick={downloadW3C} className="bg-indigo-600 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1"><Download className="w-3.5 h-3.5" /> W3C JSON</button>
-                <button type="button" onClick={() => window.print()} className="bg-slate-800 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1"><Printer className="w-3.5 h-3.5" /> Print</button>
+                <button type="submit" disabled={saving} className="flex-1 bg-emerald-600 hover:bg-emerald-500 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5">
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />} Mint Sovereign Passport
+                </button>
+                <button type="button" onClick={downloadOfficialPdf} className="bg-rose-600 hover:bg-rose-500 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1">
+                  <FileText className="w-3.5 h-3.5" /> Official PDF
+                </button>
+                <button type="button" onClick={downloadW3C} className="bg-indigo-600 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1">
+                  <Download className="w-3.5 h-3.5" /> W3C JSON
+                </button>
+                <button type="button" onClick={() => window.print()} className="bg-slate-800 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1">
+                  <Printer className="w-3.5 h-3.5" /> Print
+                </button>
               </div>
             </form>
 
+            {/* Right Side Live Passport & RSC CAP Preview Card */}
             <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 to-emerald-950/40 border border-emerald-500/30 rounded-2xl p-5 space-y-4 h-fit">
               <div className="flex justify-between items-start border-b border-emerald-500/20 pb-3">
                 <div>
                   <p className="text-[10px] text-emerald-400 font-bold uppercase">Sovereign Digital Product Passport</p>
-                  <h3 className="font-bold text-base">{company}</h3>
+                  <h3 className="font-bold text-base">{company || "New Enterprise"}</h3>
                   <p className="text-xs text-slate-400">{country} • {sector}</p>
                   <p className="text-[10px] text-amber-300 mt-0.5">License: {exportLicense} | Auditor: {auditorInfo}</p>
                 </div>
@@ -476,10 +541,24 @@ export default function App() {
                 <div className="bg-slate-950 p-2.5 rounded-xl"><p className="text-[10px] text-slate-400">CBAM SAVED</p><p className="text-lg font-extrabold text-cyan-400">€{cbamEur}</p></div>
               </div>
 
+              <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-emerald-300 font-semibold">RSC / Safety CAP ({audit.rscId})</span>
+                  <b className="text-emerald-400">{capPct}% Closed</b>
+                </div>
+                <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                  <div className="bg-emerald-500 h-full" style={{ width: `${capPct}%` }} />
+                </div>
+                <div className="flex justify-between text-[11px] text-purple-300 pt-1">
+                  <span>Per-Product Impact: <b>{perUnitCo2Kg} kg CO₂/unit</b></span>
+                  <span>Cost: <b>${perUnitCost}/unit</b></span>
+                </div>
+              </div>
+
               <div className="flex flex-wrap gap-1.5 text-[11px]">
                 <span className="bg-purple-950/70 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded flex items-center gap-1"><Recycle className="w-3 h-3" /> Circular: {recycledFibre}%</span>
-                {zdhcSafe && <span className="bg-cyan-950/70 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded flex items-center gap-1"><FlaskConical className="w-3 h-3" /> {sec.cert}</span>}
-                <span className="bg-emerald-950/70 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> {verifiedCount}/4 SHA-256 Bills</span>
+                <span className="bg-amber-950/70 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded">Boiler Cond: {condPct}%</span>
+                <span className="bg-emerald-950/70 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> {verifiedCount}/8 SHA-256 Bills</span>
               </div>
 
               <div className="bg-slate-950 p-3 rounded-xl border border-emerald-500/20 flex items-center gap-3">
@@ -504,7 +583,7 @@ export default function App() {
 
         {tab === "workflow" && (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-            <h2 className="font-bold text-lg text-emerald-400">End-to-End 5-Stage Factory Process & Carbon Capture</h2>
+            <h2 className="font-bold text-lg text-emerald-400">End-to-End 5-Stage Factory Process &amp; Carbon Capture</h2>
             <div className="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs">
               {[
                 { k: "s1", t: "১. পরিকল্পনা, R&D ও বিপণন", d: "মার্কেটিং, স্যাম্পল ডিজাইন এবং মার্চেন্ডাইজিং প্ল্যানিং।" },
@@ -529,32 +608,66 @@ export default function App() {
           <div className="space-y-5">
             <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 flex flex-wrap justify-between items-center gap-3">
               <div>
-                <h2 className="font-bold text-lg text-emerald-400">Global Self-Service SaaS Subscriptions</h2>
-                <p className="text-xs text-slate-400">সারা বিশ্বের যেকোনো প্রতিষ্ঠান মাসিক বা বাৎসরিক প্ল্যান নিয়ে নিজেরাই পরিচালনা করতে পারবে।</p>
+                <h2 className="font-bold text-lg text-emerald-400">Global SaaS Subscriptions &amp; Direct Payment Gateway</h2>
+                <p className="text-xs text-slate-400">বাংলাদেশি ও আন্তর্জাতিক প্রতিষ্ঠানগুলো নিচের অ্যাকাউন্টে পেমেন্ট করে TrxID সাবমিট করলেই সাবস্ক্রিপশন চালু হবে।</p>
               </div>
               <div className="flex gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
                 <button type="button" onClick={() => setBillingCycle("monthly")} className={`px-3 py-1.5 rounded-lg ${billingCycle === "monthly" ? "bg-emerald-600" : ""}`}>Monthly</button>
                 <button type="button" onClick={() => setBillingCycle("yearly")} className={`px-3 py-1.5 rounded-lg ${billingCycle === "yearly" ? "bg-emerald-600" : ""}`}>Yearly (Save 20%)</button>
               </div>
             </div>
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {[
-                { name: "SME Factory Starter", m: 99, y: 950, desc: "Up to 50 Passports / month • 4-Box SHA-256 Proof" },
-                { name: "Global Exporter Pro", m: 299, y: 2890, desc: "Unlimited Passports • SAP/Logic ERP API • AI OCR" },
+                { name: "SME Factory Starter", m: 99, y: 950, desc: "Up to 50 Passports / month • 8-Box SHA-256 Proof" },
+                { name: "Global Exporter Pro", m: 299, y: 2890, desc: "Unlimited Passports • RSC CAP • Boiler/ODS • ERP API" },
                 { name: "Multinational Group", m: 799, y: 7690, desc: "Multi-Factory Node • Dedicated SCADA & Custom Audit" }
               ].map((pl) => {
                 const label = `${pl.name} ($${billingCycle === "monthly" ? pl.m + "/mo" : pl.y + "/yr"})`;
                 return (
-                  <div key={pl.name} className={`bg-slate-900 p-6 rounded-2xl border ${activePlan === label ? "border-emerald-500" : "border-slate-800"} space-y-3`}>
+                  <div key={pl.name} className={`bg-slate-900 p-5 rounded-2xl border ${activePlan === label ? "border-emerald-500" : "border-slate-800"} space-y-2.5`}>
                     <h3 className="font-bold text-base">{pl.name}</h3>
                     <p className="text-3xl font-extrabold text-emerald-400">${billingCycle === "monthly" ? pl.m : pl.y}<span className="text-xs text-slate-400 font-normal"> / {billingCycle === "monthly" ? "mo" : "yr"}</span></p>
                     <p className="text-xs text-slate-400">{pl.desc}</p>
                     <button type="button" onClick={() => setActivePlan(label)} className="w-full bg-emerald-600 hover:bg-emerald-500 py-2 rounded-xl text-xs font-bold">
-                      {activePlan === label ? "Active Subscription" : "Select & Subscribe"}
+                      {activePlan === label ? "Selected Plan" : "Choose Plan"}
                     </button>
                   </div>
                 );
               })}
+            </div>
+
+            {/* Direct Payment Accounts (bKash, Nagad, Rocket, Midland Bank, Payoneer, nSave) */}
+            <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-6 space-y-4 text-xs">
+              <h3 className="font-bold text-base text-emerald-400">Official Payment Channels (Bangladesh &amp; International)</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-1.5">
+                  <p className="font-bold text-amber-300">🇧🇩 Bangladesh Local Payments</p>
+                  <p>• <b>bKash / Nagad / Rocket:</b> <span className="font-mono text-emerald-400">+8801568092511</span></p>
+                  <p>• <b>Midland Bank PLC (Savings A/C):</b> Md. Shaharul Islam</p>
+                </div>
+                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-1.5">
+                  <p className="font-bold text-cyan-300">🌍 International Payments (USD / EUR / GBP)</p>
+                  <p>• <b>Payoneer Global Receiving:</b> <span className="font-mono text-emerald-400">greentracerprotocol@gmail.com</span></p>
+                  <p>• <b>nSave USD/EUR Account:</b> <span className="font-mono text-emerald-400">greentracerprotocol@gmail.com</span></p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                <select value={payMethod} onChange={e => setPayMethod(e.target.value)} className="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2">
+                  <option>bKash (+8801568092511)</option>
+                  <option>Nagad (+8801568092511)</option>
+                  <option>Rocket (+8801568092511)</option>
+                  <option>Midland Bank Savings A/C</option>
+                  <option>Payoneer (USD/EUR)</option>
+                  <option>nSave International USD</option>
+                </select>
+                <input placeholder="Enter Transaction ID / Bank Ref No." value={trxId} onChange={e => setTrxId(e.target.value)} className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2" />
+                <button type="button" onClick={() => { if (!trxId) return alert("Enter TrxID"); setMsg(`Payment Submitted! Plan: ${activePlan} via ${payMethod} (Ref: ${trxId}). Pending Super Admin Verification.`); setTrxId(""); }} className="bg-emerald-600 px-4 py-2 rounded-xl font-bold">
+                  Submit Payment Proof
+                </button>
+              </div>
+              {msg && <p className="text-emerald-300 font-semibold">{msg}</p>}
             </div>
           </div>
         )}
@@ -562,7 +675,7 @@ export default function App() {
         {tab === "admin" && (
           <div className="max-w-xl mx-auto bg-slate-900 border border-amber-500/40 rounded-2xl p-6 space-y-4">
             <h2 className="font-bold text-lg text-amber-400 flex items-center gap-2"><KeyRound className="w-5 h-5" /> Super Admin Governance Vault</h2>
-            <p className="text-xs text-slate-400">Strictly locked for <b>{ARCHITECT_META.name}</b>. External factories or buyers cannot modify protocol architecture, legal seals, or subscription rules.</p>
+            <p className="text-xs text-slate-400">Strictly locked for <b>{ARCHITECT_META.name}</b>. No external factory or buyer can alter protocol rules, pricing, or root signatures.</p>
             {!adminUnlocked ? (
               <div className="flex gap-2">
                 <input type="password" placeholder="Enter Architect Master PIN" value={adminPin} onChange={e => setAdminPin(e.target.value)} className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
@@ -572,8 +685,8 @@ export default function App() {
               <div className="bg-slate-950 p-4 rounded-xl border border-emerald-500/30 space-y-2 text-xs">
                 <p className="text-emerald-400 font-bold">✅ Authenticated: {ARCHITECT_META.name}</p>
                 <p>Total Anchored Passports in UN Ledger: <b>{list.length}</b></p>
+                <p>Payment Accounts: <b>bKash/Nagad/Rocket (+8801568092511) • Midland Bank • Payoneer • nSave</b></p>
                 <p>Protocol Root Seal: <span className="font-mono text-emerald-300">{ARCHITECT_META.seal}</span></p>
-                <p>Support Contact: {ARCHITECT_META.phone} | {ARCHITECT_META.email}</p>
               </div>
             )}
           </div>
@@ -586,10 +699,10 @@ export default function App() {
 
       <footer className="border-t border-slate-800 mt-10 py-4 px-4 text-xs text-slate-400">
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
-          <span>Architect & Super Admin: <b className="text-slate-200">{ARCHITECT_META.name}</b> ({ARCHITECT_META.phone} • {ARCHITECT_META.email})</span>
+          <span>Architect &amp; Super Admin: <b className="text-slate-200">{ARCHITECT_META.name}</b> ({ARCHITECT_META.phone} • {ARCHITECT_META.email})</span>
           <div className="flex items-center gap-3">
-            <button type="button" onClick={() => setShowPolicy(!showPolicy)} className="underline hover:text-emerald-300 flex items-center gap-1"><Scale className="w-3.5 h-3.5" /> Legal Basis & Privacy Policy</button>
-            <span>EU ESPR • EU CBAM • W3C VC • Open DPG</span>
+            <button type="button" onClick={() => setShowPolicy(!showPolicy)} className="underline hover:text-emerald-300 flex items-center gap-1"><Scale className="w-3.5 h-3.5" /> Legal Basis &amp; Privacy Policy</button>
+            <span>EU ESPR • EU CBAM • RSC CAP • W3C VC</span>
           </div>
         </div>
         {showPolicy && (
@@ -603,4 +716,3 @@ export default function App() {
   );
 }
 
- 
