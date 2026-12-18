@@ -810,7 +810,8 @@ export default function App() {
                 <div className="bg-slate-950 p-4 rounded-xl border border-emerald-500/30 space-y-3">
                   <div className="flex flex-wrap justify-between items-center gap-2">
                     <p className="text-emerald-400 font-bold">✅ Authenticated: {ARCHITECT_META.name}</p>
-                    <p className="text-slate-300">Anchored Passports: <b>{list.length}</b> | Subscriptions: <b>{payments.length}</b></p>
+                                        <div className="flex items-center gap-2"><p className="text-slate-300">Anchored Passports: <b>{list.length}</b> | Subscriptions: <b>{payments.length}</b></p><button type="button" onClick={() => { setAdminUnlocked(false); setAdminPin(""); }} className="bg-rose-600 hover:bg-rose-500 px-2.5 py-1 rounded font-bold text-white">Lock 🔒</button></div>
+
                   </div>
                   <div className="p-3 rounded-lg bg-slate-900 border border-amber-500/30 space-y-2">
                     <div className="flex items-center justify-between">
