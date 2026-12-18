@@ -13,7 +13,7 @@ const ARCHITECT_META = Object.freeze({
   name: "Engineer Shaharul Islam",
   title: "Founder, Chief Protocol Architect & Super Admin",
   phone: "+8801568092511",
-  email: "greentracerprotocol@gmail.com",
+  email: "greentracer@shaharullabs.com",
   seal: "ed25519::GT_SHAHARUL_2026_VERIFIED_ROOT",
   legalBasis: "Issued under EU ESPR (Regulation EU 2024/1781), EU CBAM (Regulation EU 2023/956), W3C Verifiable Credentials v2.0, GS1 Digital Link (ISO/IEC 15459) & UN-DPG Standards.",
   disclaimer: "GreenTracer AI provides the sovereign cryptographic infrastructure. Environmental & compliance metrics are attested by the licensed enterprise and verified by accredited third-party auditors."
