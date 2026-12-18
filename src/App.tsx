@@ -876,12 +876,14 @@ export default function App() {
                         <tr><td colSpan={5} className="p-4 text-center text-slate-500">No payment proofs submitted yet.</td></tr>
                       )}
                     </tbody>
-                  </table>
+                                    </table>
                 </div>
               </div>
+            </div>
             )}
           </div>
         )}
+
         {tab === "api" && <ApiTab pid={pid} company={company} totalCo2={totalCo2} />}
         {tab === "gov" && <GovTab list={list} onRefresh={loadList} />}
         {tab === "verify" && <VerifyTab initialId={initVerifyId} />}
